@@ -11,7 +11,7 @@ function displayBooks(books) {
   if (books.length === 0) { c.innerHTML = `<div style="grid-column: 1/-1; text-align: center; padding: 40px;">لا توجد كتب.</div>`; return; }
   c.innerHTML = books.map(b => `
     <div class="book-card">
-      <img src="${b.image || '/static/pic/logo.jpeg'}" />
+      <img src="${b.image_url || '/static/pic/logo.jpeg'}" loading="lazy" decoding="async" alt="${b.title}" />
       <h3>${b.title}</h3><p>المدرس: ${b.teacher}</p><p class="price">${b.price} ج.م</p>
       <button onclick="addToCart('${b.id}')"><i class="fa-solid fa-cart-shopping"></i> أضف للسلة</button>
     </div>`).join("");

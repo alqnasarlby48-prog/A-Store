@@ -51,31 +51,33 @@
         </div>
         <h3 class="section-subtitle">طريقة الدفع</h3>
         <div class="payment-options">
+          {% for m in pay_methods %}
           <label class="payment-card">
-            <input type="radio" name="paymentMethod" value="vodafone" checked />
-            <span>فودافون كاش</span>
+            <input type="radio" name="paymentMethod" value="{{ m.key }}" {% if loop.first %}checked{% endif %} />
+            <span>{{ m.label }}</span>
           </label>
-          <label class="payment-card">
-            <input type="radio" name="paymentMethod" value="instapay" />
-            <span>إنستا باي</span>
-          </label>
+          {% endfor %}
         </div>
+        {% if not pay_methods %}
+        <div class="notice-box">مفيش طريقة دفع متاحة دلوقتي. كلمنا على واتساب وهنظبط الطلب.</div>
+        {% endif %}
         <div class="payment-instructions" id="paymentInstructions">
           <p id="instructionText">
-            حوّل <strong id="finalTotalDisplay">0 ج.م</strong> على فودافون كاش:
-            <strong class="copy-num">01098662564</strong> وبعدها اكتب رقم العملية.
+            حوّل <strong id="finalTotalDisplay">0 ج.م</strong> وبعدها اكتب رقم العملية.
           </p>
-          <div class="form-group" style="margin-top: 15px; margin-bottom: 0">
+          <div class="form-group" id="transactionGroup" style="margin-top: 15px; margin-bottom: 0; display: none">
             <label for="transactionId">رقم العملية / أو الرقم ال انت حولت منو كامل *</label>
-            <input type="text" id="transactionId" required placeholder="مثال: 4829 أو رقم الموبايل" />
+            <input type="text" id="transactionId" placeholder="مثال: 4829 أو رقم الموبايل" />
           </div>
+        
+
         </div>
         <div class="order-summary-mini">
           <div>المجموع: <span id="subTotalDisplay">0</span> ج.م</div>
           <div>الشحن: <span id="shippingDisplay">60</span> ج.م</div>
           <div class="total-row">الإجمالي المطلوب: <span id="grandTotalDisplay">0</span> ج.م</div>
         </div>
-        <button type="submit" class="submit-order-btn"><i class="fa-solid fa-check-circle"></i> تأكيد وإرسال الطلب</button>
+        <button type="submit" class="submit-order-btn" id="submitOrderBtn"><i class="fa-solid fa-check-circle"></i> تأكيد وإرسال الطلب</button>
       </form>
     </main>
 

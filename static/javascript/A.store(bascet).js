@@ -14,7 +14,7 @@ async function fetchCart() {
         cartContainer.innerHTML = data.items.map((item, index) => `
             <div class="cart-item">
                 <div class="cart-item-info">
-                    <img src="${item.image || '/static/pic/logo.jpeg'}" alt="صورة" style="width: 60px; height: 80px; object-fit: cover; border-radius: 8px;">
+                    <img src="${item.image_url || '/static/pic/logo.jpeg'}" loading="lazy" decoding="async" alt="صورة" style="width: 60px; height: 80px; object-fit: cover; border-radius: 8px;">
                     <div>
                         <h3>${item.title}</h3>
                         <p style="color: #00e5ff; font-weight: bold;">${item.price} ج.م</p>
@@ -49,3 +49,12 @@ async function updateQty(id, qty) {
     await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'set', book_id: id, qty: parseInt(qty) }) });
     fetchCart();
 }
+
+// زرار "إتمام الطلب" — كان مش متوصل بأي حاجة فمكانه مايعملش
+document.addEventListener("DOMContentLoaded", () => {
+  const proceedBtn = document.getElementById("proceedCheckoutBtn");
+  if (!proceedBtn) return;
+  proceedBtn.addEventListener("click", () => {
+    window.location.href = "/checkout";
+  });
+});

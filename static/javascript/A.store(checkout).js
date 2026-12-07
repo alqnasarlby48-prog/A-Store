@@ -1,37 +1,34 @@
-document.addEventListener("DOMContentLoaded", () => {
-  // جلب الإعدادات المحفوظة من لوحة الإدارة 
-  const settings = JSON.parse(localStorage.getItem("aStoreSettings")) || {
-    shippingCost: 60,
-    freeShippingThreshold: 0,
-    vodafoneActive: true,
-    vodafoneNumber: "01098662564",
-    instapayActive: true,
-    instapayAddress: "ahmedmo7amm3d@instapay",
-    cardActive: false
-  };
+document.addEventListener("DOMContentLoaded", async () => {
+  const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  const csrfToken = csrfMeta ? csrfMeta.content : "";
 
-  // جلب السلة والتحقق منها
-  let cart = JSON.parse(localStorage.getItem("aStoreCart")) || [];
-
-  if (cart.length === 0) {
-    alert("سلة المشتريات فارغة!");
-    window.location.href = "A.store(books).html";
+  // 1) بنجيب السلة والإعدادات من السيرفر (السلة متخزنة في الجلسة مش في المتصفح)
+  let data;
+  try {
+    const res = await fetch("/api/checkout-data", { headers: { "Cache-Control": "no-cache" } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    data = await res.json();
+  } catch (e) {
+    alert("مش قادر أجيب بيانات السلة. اتأكد إن النت شغال وحدّث الصفحة.");
     return;
   }
 
-  // حساب المجموع الفرعي للكتب
-  let subTotal = 0;
-  cart.forEach((item) => {
-    const numericPrice = parseFloat(item.price.replace(/[^0-9.]/g, "")) || 0;
-    subTotal += numericPrice * item.quantity;
-  });
-
-  // حساب الشحن بناء على إعدادات لوحة التحكم (الشحن المجاني أو السعر العادي)
-  let shippingCost = settings.shippingCost;
-  if (settings.freeShippingThreshold > 0 && subTotal >= settings.freeShippingThreshold) {
-    shippingCost = 0;
+  const cart = (data.cart && data.cart.items) || [];
+  if (cart.length === 0) {
+    // مفيش alert هنا: بنعرض رسالة في الصفحة نفسها بدل ما نعلّق المستخدم
+    const section = document.querySelector(".checkout-section");
+    const form = document.getElementById("checkoutForm");
+    if (form) form.style.display = "none";
+    const box = document.createElement("div");
+    box.className = "notice-box";
+    box.innerHTML = 'سلة المشتريات فارغة. <a href="/books" style="color:#00e5ff; font-weight:bold;">اختار كتاب من هنا</a>';
+    if (section) section.appendChild(box);
+    return;
   }
 
+  const settings = data.settings || {};
+  const subTotal = Number(data.cart.subtotal) || 0;
+  const shippingCost = Number(data.cart.shipping) || 0;
   const grandTotal = subTotal + shippingCost;
 
   const subTotalEl = document.getElementById("subTotalDisplay");
@@ -44,69 +41,106 @@ document.addEventListener("DOMContentLoaded", () => {
   if (grandTotalEl) grandTotalEl.textContent = grandTotal;
   if (finalTotalEl) finalTotalEl.textContent = `${grandTotal} ج.م`;
 
-  // تحديث أرقام وطرق الدفع حسب إعدادات الأدمن
+  // 2) تعليمات الدفع حسب الطريقة المختارة والإعدادات
   const instructionText = document.getElementById("instructionText");
+  const transactionGroup = document.getElementById("transactionGroup");
+  const transactionInput = document.getElementById("transactionId");
   const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
 
-  // تحديث النص الافتراضي لطريقة الدفع المختارة
-  updatePaymentInstructions();
-
-  paymentRadios.forEach((radio) => {
-    radio.addEventListener("change", () => {
-      updatePaymentInstructions();
-    });
-  });
-
   function updatePaymentInstructions() {
-    const selectedPayment = document.querySelector('input[name="paymentMethod"]:checked');
-    if (!selectedPayment) return;
+    const selected = document.querySelector('input[name="paymentMethod"]:checked');
+    if (!selected) return;
 
-    if (selectedPayment.value === "vodafone") {
-      if (instructionText) {
-        instructionText.innerHTML = `حوّل <strong>${grandTotal} ج.م</strong> على فودافون كاش: <strong class="copy-num">${settings.vodafoneNumber}</strong> وبعدها اكتب رقم العملية (أو الرقم ال انت حولت منو كامل).`;
-      }
-    } else if (selectedPayment.value === "instapay") {
-      if (instructionText) {
-        instructionText.innerHTML = `حوّل <strong>${grandTotal} ج.م</strong> عبر إنستا باي إلى: <strong class="copy-num">${settings.instapayAddress}</strong> وبعدها اكتب رقم العملية (أو الرقم ال انت حولت منو كامل).`;
-      }
+    const method = selected.value;
+    const needsRef = method === "vodafone" || method === "instapay";
+    let html = "";
+
+    if (method === "cod") {
+      html = `هتدفع <strong>${grandTotal} ج.م</strong> كاش للمندوب وقت الاستلام. مش محتاج تحوّل أي حاجة.`;
+    } else if (method === "vodafone") {
+      const num = settings.vodafone_number || "";
+      html = num
+        ? `حوّل <strong>${grandTotal} ج.م</strong> على فودافون كاش: <strong class="copy-num">${num}</strong> وبعدها اكتب رقم العملية (أو الرقم ال انت حولت منو كامل).`
+        : `رقم فودافون كاش مش متسجل في إعدادات المتجر. كلمنا على واتساب قبل التحويل.`;
+    } else if (method === "instapay") {
+      const addr = settings.instapay_address || "";
+      html = addr
+        ? `حوّل <strong>${grandTotal} ج.م</strong> عبر إنستا باي إلى: <strong class="copy-num">${addr}</strong> وبعدها اكتب رقم العملية (أو الرقم ال انت حولت منو كامل).`
+        
+
+        : `عنوان إنستا باي مش متسجل في إعدادات المتجر. كلمنا على واتساب قبل التحويل.`;
+    }
+
+    if (instructionText) instructionText.innerHTML = html;
+    if (transactionGroup) transactionGroup.style.display = needsRef ? "block" : "none";
+    if (transactionInput) {
+      transactionInput.required = needsRef;
+      if (!needsRef) transactionInput.value = "";
     }
   }
 
-  // عند الضغط على تأكيد وإرسال الطلب
+  updatePaymentInstructions();
+  paymentRadios.forEach((radio) => radio.addEventListener("change", updatePaymentInstructions));
+
+  // 3) إرسال الطلب للسيرفر
   const checkoutForm = document.getElementById("checkoutForm");
+  const submitBtn = document.getElementById("submitOrderBtn");
+
   if (checkoutForm) {
-    checkoutForm.addEventListener("submit", (e) => {
+    checkoutForm.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      const selectedPayment = document.querySelector('input[name="paymentMethod"]:checked').value;
+      const selected = document.querySelector('input[name="paymentMethod"]:checked');
+      if (!selected) {
+        alert("اختار طريقة دفع الأول.");
+        return;
+      }
 
-      const newOrder = {
-        orderId: "ORD-" + Math.floor(1000 + Math.random() * 9000),
-        date: new Date().toLocaleDateString("ar-EG"),
-        customerName: document.getElementById("fullName").value.trim(),
+      const payload = {
+        name: document.getElementById("fullName").value.trim(),
         phone: document.getElementById("phone").value.trim(),
         governorate: document.getElementById("governorate").value.trim(),
         address: document.getElementById("address").value.trim(),
         notes: document.getElementById("notes") ? document.getElementById("notes").value.trim() : "",
-        paymentMethod: selectedPayment === "vodafone" ? "فودافون كاش" : "إنستا باي",
-        transactionId: document.getElementById("transactionId").value.trim(),
-        items: cart,
-        subTotal: subTotal,
-        shipping: shippingCost,
-        totalAmount: grandTotal,
-        status: "pending"
+        payment_method: selected.value,
+        payment_ref: transactionInput ? transactionInput.value.trim() : ""
       };
 
-      // حفظ الطلب في ذاكرة المتصفح لعرضه في لوحة الإدارة
-      let allOrders = JSON.parse(localStorage.getItem("aStoreOrders")) || [];
-      allOrders.push(newOrder);
-      localStorage.setItem("aStoreOrders", JSON.stringify(allOrders));
+      if (!payload.name || !payload.phone || !payload.governorate || !payload.address) {
+        alert("لازم تكمل الاسم والموبايل والمحافظة والعنوان.");
+        return;
+      }
 
-      // تفريغ السلة بعد نجاح الطلب
-      localStorage.removeItem("aStoreCart");
+      const oldText = submitBtn ? submitBtn.innerHTML : "";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = "جاري إرسال الطلب...";
+      }
 
-      alert(`تم تأكيد طلبك بنجاح! رقم الطلب: ${newOrder.orderId}`);
-      window.location.href = "A.store(home).html";
+      try {
+        const res = await fetch("/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+          body: JSON.stringify(payload)
+        });
+
+        let resData = {};
+        try { resData = await res.json(); } catch (err) { resData = {}; }
+
+        if (res.ok && resData.status === "success" && resData.url) {
+          window.location.href = resData.url;
+          return;
+        }
+
+        alert(resData.message || "مش قادر أكمّل الطلب. جرب تاني.");
+      } catch (err) {
+        alert("فشل الاتصال بالسيرفر. اتأكد إن النت شغال وجرب تاني.");
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = oldText;
+      }
     });
   }
 });
