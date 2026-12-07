@@ -93,9 +93,39 @@ def books(): return render_template("A.store(books).html")
 @app.route("/cart")
 def cart(): return render_template("A.store(bascet).html")
 
-@app.route("/checkout")
-def checkout(): return render_template("A.store(checkout).html")
+@app.route("/checkout", methods=["POST"])
+def api_do_checkout():
+    data = request.json
+    items, subtotal = [], 0
+    
+    # تجميع المنتجات من السلة
+    for bid, qty in session.get("cart", {}).items():
+        try:
+            b = db().books.find_one({"_id": ObjectId(bid)})
+            if b:
+                items.append((b, qty))
+                subtotal += float(b["price"]) * qty
+        except: pass
 
+    if not items:
+        return jsonify({"status": "error", "message": "السلة فارغة"}), 400
+
+    code = "K" + secrets.token_hex(3).upper()
+    order = {
+        "code": code, "name": data.get("name"), "phone": data.get("phone"),
+        "governorate": data.get("governorate"), "address": data.get("address"),
+        "notes": data.get("notes"), "payment_method": data.get("payment_method"),
+        "payment_ref": data.get("payment_ref"), "subtotal": subtotal, "shipping": 60,
+        "total": subtotal + 60, "status": "جديد", "payment_status": "في انتظار التأكيد", 
+        "created_at": time.time()
+    }
+    
+    try:
+        db().orders.insert_one(order)
+        session["cart"] = {} # تفريغ السلة بعد الطلب
+        return jsonify({"status": "success", "url": f"/order/{code}"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
 @app.route("/about")
 def about(): return render_template("about.html")
 
