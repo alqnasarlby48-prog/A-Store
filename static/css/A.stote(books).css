@@ -1,0 +1,397 @@
+body {
+  font-family: "Cairo", sans-serif;
+  background-color: #080a0c;
+  color: #ffffff;
+  line-height: 1.7;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* تصميم الهيدر الشريط اللي فوق */
+.main-header {
+  position: sticky;
+  top: 15px;
+  z-index: 1000;
+  width: 92%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.header-container {
+  background: rgba(11, 15, 20, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 50px;
+  padding: 12px 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.5),
+    0 0 15px rgba(0, 229, 255, 0.15);
+}
+
+.logo-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-box img {
+  width: 45px;
+  height: 45px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #00e5ff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+}
+
+.logo-box .title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  background: linear-gradient(90deg, #ffffff, #00e5ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0;
+}
+
+.nav-menu ul {
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-menu ul li a {
+  text-decoration: none;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 8px 18px;
+  border-radius: 20px;
+  transition: all 0.3s ease;
+}
+
+.nav-menu ul li a:hover {
+  background-color: #00e5ff;
+  color: #000000;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+/* جزئيه اختيار السنه وكل حاجه  */
+.books-page-section {
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 0 20px;
+  flex: 1;
+}
+
+.page-title {
+  color: #ffffff;
+  font-size: 2rem;
+  margin-bottom: 25px;
+  font-weight: 800;
+  text-align: right;
+}
+
+/* شريط البحث  */
+.filter-bar {
+  background: #11161d;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 40px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+}
+
+.filter-input,
+.filter-select {
+  background: #0b0f15;
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #ffffff;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-family: "Cairo", sans-serif;
+  outline: none;
+  transition: 0.3s;
+  flex: 1;
+  min-width: 180px;
+}
+
+.filter-input::placeholder {
+  color: #78909c;
+}
+
+.filter-input:focus,
+.filter-select:focus {
+  border-color: #00e5ff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+}
+
+.filter-select option {
+  background: #11161d;
+  color: #ffffff;
+}
+
+/* زر التطبيق */
+.filter-btn {
+  background: #00e5ff;
+  color: #0b0f15;
+  border: none;
+  padding: 12px 30px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: 0.3s;
+  font-family: "Cairo", sans-serif;
+}
+
+.filter-btn:hover {
+  background: #00b8d4;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+/* جزئيه الكتب اللي بتظهر بعد البحث */
+.books-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 25px;
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.book-card {
+  background: #11161d;
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  border-radius: 15px;
+  padding: 18px;
+  text-align: right;
+  transition: 0.3s;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+}
+
+.book-card:hover {
+  border-color: #00e5ff;
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0, 229, 255, 0.2);
+}
+
+.book-card img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 15px;
+}
+
+.book-card h3 {
+  color: #ffffff;
+  font-size: 1.1rem;
+  margin-bottom: 10px;
+}
+
+.book-card p {
+  color: #b0bec5;
+  font-size: 0.9rem;
+  margin-bottom: 8px;
+}
+
+.book-card .price {
+  color: #00e5ff;
+  font-weight: bold;
+  font-size: 1rem;
+  margin-bottom: 15px;
+}
+
+.book-card button {
+  background: #00e5ff;
+  color: #0b0f15;
+  border: none;
+  padding: 10px 15px;
+  border-radius: 8px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+  transition: 0.3s;
+  font-family: "Cairo", sans-serif;
+}
+
+.book-card button:hover {
+  background: #00b8d4;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+/* تنسيق الفوتر  */
+.main-footer {
+  padding: 20px 5% 30px;
+  margin-top: auto;
+}
+
+.footer-box {
+  background-color: #11161d;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 20px;
+  padding: 35px 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.footer-col {
+  flex: 1;
+  min-width: 220px;
+}
+
+.brand-col h3 {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+.brand-col p {
+  color: #b0bec5;
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+.location-badge {
+  display: inline-block;
+  color: #00e5ff !important;
+  background-color: rgba(0, 229, 255, 0.1);
+  padding: 5px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem !important;
+}
+
+.links-col h4,
+.social-col h4 {
+  color: #ffffff;
+  font-size: 1.1rem;
+  margin-bottom: 15px;
+  font-weight: 700;
+}
+
+.links-col ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+}
+
+.links-col ul li a {
+  text-decoration: none;
+  color: #00e5ff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: 0.3s;
+}
+
+.links-col ul li a:hover {
+  color: #ffffff;
+  padding-right: 6px;
+}
+
+.social-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.social-icons {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.social-icons a {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.social-icons a:hover {
+  background-color: #00e5ff;
+  color: #000000;
+  transform: translateY(-3px);
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+.copyright {
+  color: #78909c;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* التجاوب مع شاشات الموبايل */
+@media (max-width: 768px) {
+  .main-header {
+    width: 95%;
+    top: 10px;
+  }
+  .header-container {
+    padding: 10px 15px;
+  }
+  .logo-box .title {
+    font-size: 1.1rem;
+  }
+  .logo-box img {
+    width: 38px;
+    height: 38px;
+  }
+  .nav-menu ul li a {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+  .footer-box {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 25px 20px;
+  }
+  .social-col {
+    align-items: center;
+  }
+}
+
+@media (max-width: 650px) {
+  .hero-box {
+    padding: 35px 20px;
+  }
+  .hero-box h2 {
+    font-size: 1.6rem;
+  }
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/*متعدلش في حاجه مش عايز اضربك*/

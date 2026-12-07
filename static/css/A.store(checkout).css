@@ -1,0 +1,399 @@
+body {
+  font-family: "Cairo", sans-serif;
+  background-color: #080a0c;
+  color: #ffffff;
+  line-height: 1.7;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* تصميم الهيدر الشريط اللي فوق */
+.main-header {
+  position: sticky;
+  top: 15px;
+  z-index: 1000;
+  width: 92%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.header-container {
+  background: rgba(11, 15, 20, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  border-radius: 50px;
+  padding: 12px 25px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.5),
+    0 0 15px rgba(0, 229, 255, 0.15);
+}
+
+.logo-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-box img {
+  width: 45px;
+  height: 45px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #00e5ff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
+}
+
+.logo-box .title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  background: linear-gradient(90deg, #ffffff, #00e5ff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0;
+}
+
+.nav-menu ul {
+  list-style: none;
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-menu ul li a {
+  text-decoration: none;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 8px 18px;
+  border-radius: 20px;
+  transition: all 0.3s ease;
+}
+
+.nav-menu ul li a:hover {
+  background-color: #00e5ff;
+  color: #000000;
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+
+
+
+.checkout-section {
+  max-width: 700px;
+  margin: 40px auto;
+  padding: 0 20px;
+  color: #fff;
+}
+
+.page-title {
+  font-size: 1.8rem;
+  margin-bottom: 20px;
+  color: #fff;
+}
+
+.notice-box {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 15px;
+  text-align: center;
+  color: #b0bec5;
+  margin-bottom: 25px;
+  font-size: 0.95rem;
+}
+
+.checkout-form .form-group {
+  margin-bottom: 18px;
+}
+
+.checkout-form label {
+  display: block;
+  margin-bottom: 8px;
+  color: #e0e0e0;
+  font-size: 0.95rem;
+}
+
+.checkout-form input[type="text"],
+.checkout-form input[type="tel"],
+.checkout-form textarea {
+  width: 100%;
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px 15px;
+  color: #fff;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color 0.3s;
+  box-sizing: border-box;
+}
+
+.checkout-form input:focus,
+.checkout-form textarea:focus {
+  border-color: #00e5ff;
+}
+
+.section-subtitle {
+  margin: 25px 0 15px;
+  font-size: 1.2rem;
+  color: #fff;
+}
+
+.payment-options {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.payment-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 15px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.payment-card:has(input:checked) {
+  border-color: #00e5ff;
+  background: rgba(0, 229, 255, 0.05);
+}
+
+.payment-card input[type="radio"] {
+  accent-color: #00e5ff;
+  width: 18px;
+  height: 18px;
+}
+
+.payment-instructions {
+  background: #141a23;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 25px;
+  line-height: 1.6;
+  color: #cfd8dc;
+}
+
+.payment-instructions strong {
+  color: #fff;
+}
+
+.payment-instructions .copy-num {
+  color: #00e5ff;
+  font-size: 1.1rem;
+  letter-spacing: 1px;
+}
+
+.order-summary-mini {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 15px 20px;
+  margin-bottom: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #b0bec5;
+}
+
+.order-summary-mini .total-row {
+  color: #fff;
+  font-weight: bold;
+  font-size: 1.15rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.submit-order-btn {
+  width: 100%;
+  background: #00bcd4;
+  color: #000;
+  font-weight: bold;
+  font-size: 1.1rem;
+  padding: 15px;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.submit-order-btn:hover {
+  background: #00e5ff;
+}
+
+/* تنسيق الفوتر  */
+.main-footer {
+  padding: 20px 5% 30px;
+  margin-top: auto;
+}
+
+.footer-box {
+  background-color: #11161d;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 20px;
+  padding: 35px 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+}
+
+.footer-col {
+  flex: 1;
+  min-width: 220px;
+}
+
+.brand-col h3 {
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ffffff;
+  margin-bottom: 10px;
+}
+
+.brand-col p {
+  color: #b0bec5;
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+.location-badge {
+  display: inline-block;
+  color: #00e5ff !important;
+  background-color: rgba(0, 229, 255, 0.1);
+  padding: 5px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem !important;
+}
+
+.links-col h4,
+.social-col h4 {
+  color: #ffffff;
+  font-size: 1.1rem;
+  margin-bottom: 15px;
+  font-weight: 700;
+}
+
+.links-col ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+}
+
+.links-col ul li a {
+  text-decoration: none;
+  color: #00e5ff;
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: 0.3s;
+}
+
+.links-col ul li a:hover {
+  color: #ffffff;
+  padding-right: 6px;
+}
+
+.social-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.social-icons {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.social-icons a {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(0, 229, 255, 0.3);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  text-decoration: none;
+  transition: all 0.3s ease;
+}
+
+.social-icons a:hover {
+  background-color: #00e5ff;
+  color: #000000;
+  transform: translateY(-3px);
+  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
+}
+
+.copyright {
+  color: #78909c;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* التجاوب مع شاشات الموبايل */
+@media (max-width: 768px) {
+  .main-header {
+    width: 95%;
+    top: 10px;
+  }
+  .header-container {
+    padding: 10px 15px;
+  }
+  .logo-box .title {
+    font-size: 1.1rem;
+  }
+  .logo-box img {
+    width: 38px;
+    height: 38px;
+  }
+  .nav-menu ul li a {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+  .footer-box {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 25px 20px;
+  }
+  .social-col {
+    align-items: center;
+  }
+}
+
+@media (max-width: 650px) {
+  .hero-box {
+    padding: 35px 20px;
+  }
+  .hero-box h2 {
+    font-size: 1.6rem;
+  }
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/*متعدلش في حاجه مش عايز اضربك*/

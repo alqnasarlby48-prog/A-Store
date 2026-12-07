@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>لوحة الإدارة | A Store</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+  <header class="main-header">
+    <div class="logo-box">
+      <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display='none'" />
+      <span>A STORE</span>
+    </div>
+    <nav class="nav-links">
+      <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
+      <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+    </nav>
+  </header>
+
+  <main class="admin-dashboard">
+    <div class="admin-tabs">
+      <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+    </div>
+
+    <section class="admin-section active">
+      <div class="stats-grid">
+        <div class="stat-card"><span class="stat-number" id="totalBooksCount">0</span><span class="stat-label">كتاب</span></div>
+        <div class="stat-card"><span class="stat-number" id="newOrdersCount">0</span><span class="stat-label">طلب جديد</span></div>
+        <div class="stat-card"><span class="stat-number" id="pendingPaymentsCount">0</span><span class="stat-label">دفع منتظر تأكيد</span></div>
+        <div class="stat-card"><span class="stat-number" id="lowStockCount">0</span><span class="stat-label">مخزون قليل</span></div>
+        <div class="stat-card full-width"><span class="stat-number" id="totalRevenue">0 ج.م</span><span class="stat-label">مدفوع</span></div>
+      </div>
+      <div class="admin-actions-bar">
+        <button type="button" class="add-book-main-btn" onclick="location.href='{{ url_for('admin_books_new') }}'"><i class="fa-solid fa-plus"></i> إضافة كتاب</button>
+        <button type="button" class="logout-btn" onclick="window.location.href='{{ url_for('home') }}'">تسجيل خروج</button>
+      </div>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='javascript/A.store(admin).js') }}"></script>
+</body>
+</html>

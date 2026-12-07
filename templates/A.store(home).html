@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>A Store | الرئيسية</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  </head>
+  <body>
+    <div id="book-intro">
+      <div class="book-scene">
+        <div class="book" id="book">
+          <div class="right-static-page">
+            <h2>أهلاً بك</h2>
+            <p>في مكتبة A STORE<br />كل كتب المدرسين الأونلاين في طامية بين إيديك</p>
+          </div>
+          <div class="page"></div><div class="page"></div>
+          <div class="cover"><div class="intro-logo">A STORE</div><div class="cover-subtitle">مكتبة لكتب الثانوية والبكالوريا</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="main-site">
+      <header class="main-header">
+        <div class="header-container">
+          <div class="logo-box">
+            <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
+            <h1 class="title">A STORE</h1>
+          </div>
+          <nav class="nav-menu">
+            <ul>
+              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
+              <li><a href="{{ url_for('books') }}">الكتب</a></li>
+              <li><a href="{{ url_for('cart') }}">السلة</a></li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      <section class="hero-section">
+        <div class="hero-box">
+          <span class="hero-badge">📍 التوصيل متاح في محافظة الفيوم - مركز طامية</span>
+          <h2>مكتبتك الأونلاين لكل كتب المدرسين في مكان واحد</h2>
+          <p class="hero-desc">
+            أهلاً بيك في موقع <strong>A STORE</strong>، نوفر لك أحدث كتب وملازم أشهر المدرسين مثل
+            <a href="https://www.youtube.com/@MahmoudRadwan.Englishawy" target="_blank">إنجلشاوي</a>،
+            <a href="https://www.youtube.com/@mohamedsalah.bassthalk" target="_blank">محمد صلاح</a>،
+            <a href="https://www.youtube.com/@mrahmedadel9962" target="_blank">أحمد عادل</a>
+            وغيرهم بأسرع توصيل لباب بيتك.
+          </p>
+          <div class="hero-buttons">
+            <a href="{{ url_for('books') }}" class="btn-primary"><i class="fa-solid fa-book-open"></i> تصفح الكتب المتاحة</a>
+            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank" class="btn-secondary"><i class="fa-brands fa-whatsapp"></i> انضم لقناة الواتساب</a>
+          </div>
+        </div>
+      </section>
+
+      <footer class="main-footer">
+        <div class="footer-box">
+          <div class="footer-col brand-col">
+            <h3>A STORE</h3>
+            <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
+            <p class="location-badge">محافظة الفيوم - مركز طامية</p>
+          </div>
+          <div class="footer-col links-col">
+            <h4>روابط سريعة</h4>
+            <ul>
+              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
+              <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
+              <li><a href="{{ url_for('cart') }}">السلة</a></li>
+            </ul>
+          </div>
+          <div class="footer-col social-col">
+            <h4>تابعنا وتواصل معنا</h4>
+            <div class="social-icons">
+              <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+              <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
+            </div>
+            <p class="copyright">
+              جميع الحقوق محفوظة &copy; A STORE 2026 | 
+              صمم وطور الموقع: 
+              <a href="https://wa.me/201116718486" target="_blank" style="color:#00e5ff; text-decoration:none; font-weight:bold;">عبد الرحمن</a> 
+              و 
+              <a href="https://wa.me/201023918838" target="_blank" style="color:#00e5ff; text-decoration:none; font-weight:bold;">عمر</a>
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script src="{{ url_for('static', filename='javascript/A.store(home).js') }}"></script>
+  </body>
+</html>

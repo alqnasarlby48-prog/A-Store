@@ -1,0 +1,65 @@
+/* تنسيقات صفحة إدارة الكتب */
+.books-top-bar {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 20px;
+}
+
+.admin-books-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.admin-book-card {
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 20px 25px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: 0.3s;
+}
+
+.admin-book-card:hover {
+  border-color: rgba(0, 229, 255, 0.3);
+}
+
+.book-card-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.book-card-title {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.book-card-meta {
+  font-size: 0.95rem;
+  color: #b0bec5;
+}
+
+.book-card-stock {
+  font-size: 0.9rem;
+  color: #90a4ae;
+}
+
+.edit-book-btn {
+  background: #00bcd4;
+  color: #000;
+  font-weight: bold;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: 0.3s;
+}
+
+.edit-book-btn:hover {
+  background: #00e5ff;
+}

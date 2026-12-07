@@ -1,0 +1,114 @@
+.admin-dashboard {
+  max-width: 900px;
+  margin: 40px auto;
+  padding: 0 20px;
+  color: #fff;
+}
+
+/* أزرار التبويبات اللي هم الأربع أزرار */
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.tab-btn {
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfd8dc;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.3s;
+  text-align: center;
+}
+
+.tab-btn:hover,
+.tab-btn.active {
+  border-color: #00e5ff;
+  color: #00e5ff;
+  background: rgba(0, 229, 255, 0.06);
+}
+
+/*  كروت الإحصائيات اللي هم عدد الكتب والطلبات و الحجات دي */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 25px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: 0.3s;
+}
+
+.stat-card:hover {
+  border-color: rgba(0, 229, 255, 0.3);
+}
+
+.stat-card.full-width {
+  grid-column: span 2;
+}
+
+.stat-number {
+  font-size: 2rem;
+  font-weight: bold;
+  color: #00e5ff;
+}
+
+.stat-label {
+  font-size: 0.95rem;
+  color: #b0bec5;
+}
+
+/* أزرار الإجراءات اللي تحت اللي هي تسجيل الخروج وكتاب جدبد */
+.admin-actions-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.add-book-main-btn {
+  background: #00bcd4;
+  color: #000;
+  font-weight: bold;
+  border: none;
+  padding: 12px 28px;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: 0.3s;
+}
+
+.add-book-main-btn:hover {
+  background: #00e5ff;
+}
+
+.logout-btn {
+  background: transparent;
+  color: #cfd8dc;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 10px 24px;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: 0.3s;
+}
+
+.logout-btn:hover {
+  border-color: #ff4d4d;
+  color: #ff4d4d;
+}

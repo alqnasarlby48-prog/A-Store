@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>الإعدادات | A Store</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-setings).css') }}" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+  <header class="main-header">
+    <div class="logo-box">
+      <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display='none'" />
+      <span>A STORE</span>
+    </div>
+    <nav class="nav-links">
+      <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
+      <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+    </nav>
+  </header>
+
+  <main class="admin-dashboard">
+    <div class="admin-tabs">
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
+      <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+    </div>
+
+    <div class="settings-container-box">
+      <h2 class="section-title">الإعدادات وطرق الدفع</h2>
+      <form id="settingsForm" class="admin-settings-form">
+        <div class="form-group"><label>اسم المتجر</label><input type="text" id="storeName" required value="A STORE" /></div>
+        <div class="form-group"><label>سعر الشحن (جنيه)</label><input type="number" step="0.1" id="shippingCost" required value="60.0" /></div>
+        <div class="form-group"><label>شحن مجاني للطلبات فوق (0 = مفيش)</label><input type="number" step="0.1" id="freeShippingThreshold" required value="0.0" /></div>
+        <h3 class="sub-section-title">طرق الدفع المفعلة</h3>
+        <div class="payment-toggle-card"><label class="toggle-row"><span>فودافون كاش (تأكيد يدوي)</span><input type="checkbox" id="vodafoneActive" checked /></label></div>
+        <div class="form-group"><label>رقم فودافون كاش بتاعك</label><input type="text" id="vodafoneNumber" value="" /></div>
+        <div class="payment-toggle-card"><label class="toggle-row"><span>إنستا باي (تأكيد يدوي)</span><input type="checkbox" id="instapayActive" checked /></label></div>
+        <div class="form-group"><label>عنوان إنستا باي بتاعك</label><input type="text" id="instapayAddress" value="" /></div>
+        <div class="payment-toggle-card"><label class="toggle-row"><span>بطاقة بنكية</span><input type="checkbox" id="cardActive" /></label></div>
+        <div class="warning-note-box">الدفع بالبطاقة متوقف حتى إعداد مفاتيح Paymob الحقيقية.</div>
+        <button type="submit" class="save-settings-btn">حفظ</button>
+      </form>
+    </div>
+  </main>
+  <script src="{{ url_for('static', filename='javascript/A.store(admin-settings).js') }}"></script>
+</body>
+</html>

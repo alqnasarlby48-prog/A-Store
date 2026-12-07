@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>إدارة الكتاب | A Store</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-books-form).css') }}" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  </head>
+  <body>
+    <header class="main-header">
+      <div class="logo-box">
+        <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display = 'none'" />
+        <span>A STORE</span>
+      </div>
+      <nav class="nav-links">
+        <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
+        <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+      </nav>
+    </header>
+
+    <main class="admin-dashboard">
+      <div class="admin-tabs">
+        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
+        <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
+        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
+        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+      </div>
+
+      <div class="form-container-box">
+        <h2 id="formTitle" class="section-title">إضافة كتاب</h2>
+        <form id="bookForm" class="admin-book-form">
+          <div class="form-group"><label>العنوان *</label><input type="text" id="bookTitle" required placeholder="مثال: اسم الكتاب" /></div>
+          <div class="form-group"><label>المدرس *</label><input type="text" id="bookTeacher" required placeholder="مثال: احمد عادل" /></div>
+          <div class="form-group"><label>الصف *</label><input type="text" id="bookGrade" required placeholder="مثال: الصف الثاني الثانوي" /></div>
+          <div class="form-group"><label>المادة *</label><input type="text" id="bookSubject" required placeholder="مثال: تاريخ" /></div>
+          <div class="form-group"><label>السعر (جنيه) *</label><input type="number" step="0.01" id="bookPrice" required placeholder="265.00" /></div>
+          <div class="form-group"><label>السعر القديم (اختياري)</label><input type="number" step="0.01" id="bookOldPrice" placeholder="مثال: 300" /></div>
+          <div class="form-group"><label>المخزون *</label><input type="number" id="bookStock" required value="10" /></div>
+          <div class="form-group"><label>الوصف</label><textarea id="bookDescription" rows="4" placeholder="تفاصيل إضافية..."></textarea></div>
+          <div class="form-group"><label for="bookImageFile">اختر صورة الغلاف من الجهاز *</label><input type="file" id="bookImageFile" accept="image/*" /></div>
+          <div class="checkbox-group"><input type="checkbox" id="bookFeatured" /><label for="bookFeatured">كتاب مميز في الرئيسية</label></div>
+          <div class="form-actions">
+            <button type="submit" class="save-btn">حفظ</button>
+            <button type="button" class="cancel-btn" onclick="location.href='{{ url_for('admin_books') }}'">إلغاء</button>
+          </div>
+        </form>
+      </div>
+    </main>
+    <script src="{{ url_for('static', filename='javascript/A.store(admin-books-form).js') }}"></script>
+  </body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>الطلبات | A Store</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-orders).css') }}" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+</head>
+<body>
+  <header class="main-header">
+    <div class="logo-box">
+      <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display='none'" />
+      <span>A STORE</span>
+    </div>
+    <nav class="nav-links">
+      <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
+      <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+    </nav>
+  </header>
+
+  <main class="admin-dashboard">
+    <div class="admin-tabs">
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
+      <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
+      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+    </div>
+
+    <div class="orders-filter-bar">
+      <button type="button" class="filter-pill active" onclick="filterOrders('all', this)">الكل</button>
+      <button type="button" class="filter-pill" onclick="filterOrders('جديد', this)">جديد</button>
+      <button type="button" class="filter-pill" onclick="filterOrders('مؤكد', this)">مؤكد</button>
+      <button type="button" class="filter-pill" onclick="filterOrders('تم الشحن', this)">تم الشحن</button>
+      <button type="button" class="filter-pill" onclick="filterOrders('تم التسليم', this)">تم التسليم</button>
+      <button type="button" class="filter-pill" onclick="filterOrders('ملغي', this)">ملغي</button>
+    </div>
+
+    <div id="adminOrdersList" class="admin-orders-list"></div>
+  </main>
+  <script src="{{ url_for('static', filename='javascript/A.store(admin-orders).js') }}"></script>
+</body>
+</html>

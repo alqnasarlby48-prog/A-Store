@@ -1,0 +1,92 @@
+/* شريط فلاتر حالة الطلب */
+.orders-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+@media (max-width: 768px) {
+  .orders-filter-bar {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.filter-pill {
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cfd8dc;
+  padding: 10px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: 0.3s;
+  text-align: center;
+}
+
+.filter-pill:hover,
+.filter-pill.active {
+  border-color: #00e5ff;
+  color: #00e5ff;
+  background: rgba(0, 229, 255, 0.06);
+  font-weight: bold;
+}
+
+/* قائمة كروت الطلبات */
+.admin-orders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.order-row-card {
+  background: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 18px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.order-row-card:hover {
+  border-color: rgba(0, 229, 255, 0.4);
+  transform: translateY(-2px);
+}
+
+.order-right-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-code-customer {
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.order-meta-line {
+  font-size: 0.88rem;
+  color: #90a4ae;
+}
+
+.order-left-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.order-price-tag {
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: #fff;
+}
+
+.order-status-tag {
+  font-size: 0.85rem;
+  color: #00e5ff;
+}
