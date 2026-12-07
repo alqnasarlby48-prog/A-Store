@@ -5,19 +5,24 @@ from pymongo import MongoClient
 from bson.objectid import ObjectId
 from dotenv import load_dotenv
 
+# تحميل متغيرات البيئة (للتشغيل المحلي)
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "super_secret_key_123456")
+
+# إعدادات الحماية والكوكيز (مظبطة للعمل على Cloady)
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = False 
+app.config["SESSION_COOKIE_SECURE"] = True 
 
+# رابط الداتابيز (بيقرا من Cloady الأول)
 MONGO_URI = os.environ.get("MONGO_URI", "mongodb+srv://alqnasalrby48_db_user:admin2010@cluster0.rqvh5tx.mongodb.net/?retryWrites=true&w=majority")
 ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
 
+# ---- دالة الاتصال بقاعدة البيانات ----
 def db():
     if "db" not in g:
         g.db = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000).get_database("astore_db")
@@ -60,6 +65,7 @@ def fix_id(doc):
         doc.pop("_id", None)
     return doc
 
+# ---- الأمان (CSRF) ----
 def generate_csrf_token():
     if "csrf" not in session: 
         session["csrf"] = secrets.token_hex(16)
@@ -68,22 +74,34 @@ def generate_csrf_token():
 @app.before_request
 def check_csrf():
     if request.method == "POST" and request.endpoint != "paymob_callback":
-        token = request.headers.get("X-CSRFToken") or request.form.get("csrf") or (request.json.get("csrf") if request.is_json else None)
+        token = request.headers.get("X-CSRFToken") or request.form.get("csrf")
+        
+        if request.is_json:
+            json_data = request.get_json(silent=True) or {}
+            token = token or json_data.get("csrf")
+
         if not hmac.compare_digest(token or "", session.get("csrf", "x")):
             abort(400, "طلب غير صالح (CSRF)")
 
 def admin_required(f):
     @wraps(f)
     def w(*a, **k):
-        if not session.get("admin"): return redirect(url_for("admin_login", next=request.path))
+        if not session.get("admin"): 
+            return redirect(url_for("admin_login", next=request.path))
         return f(*a, **k)
     return w
 
 @app.context_processor
 def inject_globals():
     cart = session.get("cart", {})
-    return dict(csrf_token=generate_csrf_token, cart_count=sum(cart.values()), S=settings(), is_admin=bool(session.get("admin")))
+    return dict(
+        csrf_token=generate_csrf_token, 
+        cart_count=sum(cart.values()), 
+        S=settings(), 
+        is_admin=bool(session.get("admin"))
+    )
 
+# ---- صفحات المتجر ----
 @app.route("/")
 def home(): return render_template("A.store(home).html")
 
@@ -93,19 +111,76 @@ def books(): return render_template("A.store(books).html")
 @app.route("/cart")
 def cart(): return render_template("A.store(bascet).html")
 
+@app.route("/checkout")
+def checkout(): return render_template("A.store(checkout).html")
+
+@app.route("/about")
+def about(): return render_template("about.html")
+
+# ---- APIs للمتجر ----
+@app.route("/api/books")
+def api_books():
+    books_list = [fix_id(b) for b in db().books.find().sort("_id", -1)]
+    return jsonify(books_list)
+
+@app.route("/api/cart", methods=["GET", "POST"])
+def api_cart():
+    if request.method == "POST":
+        data = request.json
+        action, bid = data.get("action"), data.get("book_id")
+        c = session.get("cart", {})
+        
+        msg = "تم التحديث"
+        if action == "add": 
+            c[bid] = c.get(bid, 0) + 1
+            msg = "تمت الإضافة للسلة بنجاح ✅"
+        elif action == "remove": 
+            c.pop(bid, None)
+            msg = "تم الحذف"
+        elif action == "set":
+            q = int(data.get("qty", 1))
+            if q <= 0: c.pop(bid, None)
+            else: c[bid] = q
+                
+        session["cart"] = c
+        session.modified = True
+        return jsonify({"status": "ok", "message": msg}), 200
+    
+    items, subtotal = [], 0
+    for bid, qty in session.get("cart", {}).items():
+        b = db().books.find_one({"_id": ObjectId(bid)})
+        if b:
+            b = fix_id(b)
+            b["qty"] = qty
+            items.append(b)
+            subtotal += float(b["price"]) * qty
+    return jsonify({"items": items, "subtotal": subtotal, "shipping": 60})
+
+@app.route("/api/checkout-data")
+def api_checkout_data():
+    items, subtotal = [], 0
+    for bid, qty in session.get("cart", {}).items():
+        b = db().books.find_one({"_id": ObjectId(bid)})
+        if b:
+            b = fix_id(b)
+            b["qty"] = qty
+            items.append(b)
+            subtotal += float(b["price"]) * qty
+    return jsonify({"cart": {"items": items, "subtotal": subtotal, "shipping": 60}, "settings": settings()})
+
 @app.route("/checkout", methods=["POST"])
 def api_do_checkout():
-    data = request.json
+    data = request.json or {}
     items, subtotal = [], 0
     
-    # تجميع المنتجات من السلة
     for bid, qty in session.get("cart", {}).items():
         try:
             b = db().books.find_one({"_id": ObjectId(bid)})
             if b:
                 items.append((b, qty))
                 subtotal += float(b["price"]) * qty
-        except: pass
+        except: 
+            pass
 
     if not items:
         return jsonify({"status": "error", "message": "السلة فارغة"}), 400
@@ -122,87 +197,29 @@ def api_do_checkout():
     
     try:
         db().orders.insert_one(order)
-        session["cart"] = {} # تفريغ السلة بعد الطلب
+        session["cart"] = {} 
         return jsonify({"status": "success", "url": f"/order/{code}"})
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
-@app.route("/about")
-def about(): return render_template("about.html")
-
-@app.route("/api/books")
-def api_books():
-    books_list = [fix_id(b) for b in db().books.find().sort("_id", -1)]
-    return jsonify(books_list)
-
-@app.route("/api/cart", methods=["GET", "POST"])
-def api_cart():
-    if request.method == "POST":
-        data = request.json
-        action, bid = data.get("action"), data.get("book_id")
-        c = session.get("cart", {})
-        msg = "تم التحديث"
-        if action == "add": c[bid] = c.get(bid, 0) + 1; msg = "تمت الإضافة للسلة بنجاح ✅"
-        elif action == "remove": c.pop(bid, None); msg = "تم الحذف"
-        elif action == "set":
-            q = int(data.get("qty", 1))
-            if q <= 0: c.pop(bid, None)
-            else: c[bid] = q
-        session["cart"] = c; session.modified = True
-        return jsonify({"status": "ok", "message": msg}), 200
-    
-    items, subtotal = [], 0
-    for bid, qty in session.get("cart", {}).items():
-        b = db().books.find_one({"_id": ObjectId(bid)})
-        if b:
-            b = fix_id(b); b["qty"] = qty
-            items.append(b); subtotal += float(b["price"]) * qty
-    return jsonify({"items": items, "subtotal": subtotal, "shipping": 60})
-
-@app.route("/api/checkout-data")
-def api_checkout_data():
-    items, subtotal = [], 0
-    for bid, qty in session.get("cart", {}).items():
-        b = db().books.find_one({"_id": ObjectId(bid)})
-        if b:
-            b = fix_id(b); b["qty"] = qty
-            items.append(b); subtotal += float(b["price"]) * qty
-    return jsonify({"cart": {"items": items, "subtotal": subtotal, "shipping": 60}, "settings": settings()})
-
-@app.route("/checkout", methods=["POST"])
-def api_do_checkout():
-    data = request.json
-    items, subtotal = [], 0
-    for bid, qty in session.get("cart", {}).items():
-        b = db().books.find_one({"_id": ObjectId(bid)})
-        if b: items.append((b, qty)); subtotal += float(b["price"]) * qty
-
-    code = "K" + secrets.token_hex(3).upper()
-    order = {
-        "code": code, "name": data.get("name"), "phone": data.get("phone"),
-        "governorate": data.get("governorate"), "address": data.get("address"),
-        "notes": data.get("notes"), "payment_method": data.get("payment_method"),
-        "payment_ref": data.get("payment_ref"), "subtotal": subtotal, "shipping": 60,
-        "total": subtotal + 60, "status": "جديد", "payment_status": "في انتظار التأكيد", "created_at": time.time()
-    }
-    db().orders.insert_one(order)
-    session["cart"] = {}
-    return jsonify({"status": "success", "url": f"/order/{code}"})
 
 @app.route("/order/<code>")
 def order_done(code):
     return f"<h1 style='text-align:center; margin-top:50px;'>تم الطلب بنجاح! رقم طلبك: {code}</h1>"
 
+# ---- لوحة الإدارة ----
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     if request.method == "POST":
         if request.form.get("user") == ADMIN_USER and request.form.get("password") == ADMIN_PASSWORD:
-            session["admin"] = True; return redirect(url_for("admin_home"))
+            session["admin"] = True
+            return redirect(url_for("admin_home"))
         flash("بيانات الدخول غلط.")
     return render_template("login.html")
 
 @app.route("/admin/logout")
 def admin_logout():
-    session.pop("admin", None); return redirect(url_for("home"))
+    session.pop("admin", None)
+    return redirect(url_for("home"))
 
 @app.route("/admin")
 @admin_required
@@ -229,6 +246,7 @@ def admin_order_details(code): return render_template("A.store(admin-order-detai
 @admin_required
 def admin_settings(): return render_template("A.store(admin-settings).html")
 
+# ---- APIs للوحة الإدارة ----
 @app.route("/api/admin/stats")
 @admin_required
 def api_admin_stats():
@@ -238,7 +256,7 @@ def api_admin_stats():
         "new": d.orders.count_documents({"status": "جديد"}),
         "pending": d.orders.count_documents({"payment_status": "في انتظار التأكيد"}),
         "low": d.books.count_documents({"stock": {"$lte": 3}}),
-        "revenue": sum(o.get("total", 0) for o in d.orders.find({"payment_status": "مدفوع"}))
+        "revenue": sum(float(o.get("total", 0)) for o in d.orders.find({"payment_status": "مدفوع"}))
     })
 
 @app.route("/admin/books/new", methods=["POST"])
@@ -257,10 +275,16 @@ def api_save_book(bid=None):
         "price": float(f["price"]), "stock": int(f["stock"]), "description": f.get("description", ""),
         "featured": 1 if f.get("featured") == "1" else 0
     }
+    if f.get("old_price"):
+        book["old_price"] = float(f.get("old_price"))
+        
     if img: book["image"] = img
     
-    if bid: db().books.update_one({"_id": ObjectId(bid)}, {"$set": book})
-    else: book["created_at"] = time.time(); db().books.insert_one(book)
+    if bid: 
+        db().books.update_one({"_id": ObjectId(bid)}, {"$set": book})
+    else: 
+        book["created_at"] = time.time()
+        db().books.insert_one(book)
     return jsonify({"status": "success"})
 
 @app.route("/admin/books/delete/<bid>", methods=["POST"])
@@ -289,5 +313,6 @@ def api_update_settings():
         db().settings.update_one({"_id": k}, {"$set": {"value": v}}, upsert=True)
     return jsonify({"status": "success"})
 
+# تشغيل التطبيق
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=True, threaded=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=True)
