@@ -1,29 +1,51 @@
-const MAX = 2;
-async function fetchCart() {
-  const res = await fetch('/api/cart'); const data = await res.json();
-  const c = document.getElementById("cartContainer"), sum = document.getElementById("cartSummary");
-  if (data.items.length === 0) { c.innerHTML = `<p style="text-align:center; padding:20px;">السلة فارغة.</p>`; sum.style.display = "none"; return; }
-  c.innerHTML = data.items.map((i, idx) => `
-    <div class="cart-item">
-      <div class="cart-item-info"><img src="${i.image||'/static/pic/logo.png'}"><div><h3>${i.title}</h3><p>${i.price} ج.م</p></div></div>
-      <div class="cart-item-actions">
-        <input type="number" min="1" max="${MAX}" value="${i.qty}" id="q-${idx}" class="qty-input">
-        <button onclick="updateQ('${i.id}', document.getElementById('q-${idx}').value)" class="update-btn">تحديث</button>
-        <button onclick="removeItem('${i.id}')" class="remove-btn">حذف</button>
-      </div>
-    </div>`).join("");
-  document.getElementById("subTotalDisplay").textContent = data.subtotal;
-  document.getElementById("shippingDisplay").textContent = data.shipping;
-  document.getElementById("grandTotalDisplay").textContent = data.subtotal + data.shipping;
-  sum.style.display = "block";
-  document.getElementById("proceedCheckoutBtn").onclick = () => { window.location.href = "/checkout"; };
-}
-async function updateQ(id, q) {
-  await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ action: 'set', book_id: id, qty: parseInt(q) }) });
-  fetchCart();
-}
-async function removeItem(id) {
-  await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ action: 'remove', book_id: id }) });
-  fetchCart();
-}
 document.addEventListener("DOMContentLoaded", fetchCart);
+
+async function fetchCart() {
+    const cartContainer = document.getElementById("cartContainer");
+    const cartSummary = document.getElementById("cartSummary");
+    try {
+        const res = await fetch('/api/cart');
+        const data = await res.json();
+        if (data.items.length === 0) {
+            cartContainer.innerHTML = `<p style="text-align: center; color: #b0bec5; padding: 20px;">سلة المشتريات فارغة حالياً.</p>`;
+            if(cartSummary) cartSummary.style.display = "none";
+            return;
+        }
+        cartContainer.innerHTML = data.items.map((item, index) => `
+            <div class="cart-item">
+                <div class="cart-item-info">
+                    <img src="${item.image || '/static/pic/logo.jpeg'}" alt="صورة" style="width: 60px; height: 80px; object-fit: cover; border-radius: 8px;">
+                    <div>
+                        <h3>${item.title}</h3>
+                        <p style="color: #00e5ff; font-weight: bold;">${item.price} ج.م</p>
+                    </div>
+                </div>
+                <div class="cart-item-actions">
+                    <input type="number" min="1" value="${item.qty}" id="qty-${index}" style="width: 50px; padding: 5px; text-align:center; background:#0d1117; color:#fff; border:1px solid #334155; border-radius:5px;">
+                    <button onclick="updateQty('${item.id}', document.getElementById('qty-${index}').value)" style="padding: 6px 12px; background: #00bcd4; border: none; border-radius: 5px; cursor:pointer; font-weight:bold;">تحديث</button>
+                    <button onclick="removeItem('${item.id}')" style="padding: 6px 12px; background: #ff4d4d; border: none; border-radius: 5px; cursor:pointer; color: white;">حذف</button>
+                </div>
+            </div>`).join("");
+
+        if(cartSummary) {
+            cartSummary.style.display = "block";
+            document.getElementById("subTotalDisplay").textContent = data.subtotal;
+            document.getElementById("shippingDisplay").textContent = data.shipping;
+            document.getElementById("grandTotalDisplay").textContent = data.subtotal + data.shipping;
+        }
+    } catch (e) {
+        cartContainer.innerHTML = `<p style="color: red; text-align: center;">حدث خطأ أثناء تحميل السلة.</p>`;
+    }
+}
+
+async function removeItem(id) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'remove', book_id: id }) });
+    fetchCart();
+}
+
+async function updateQty(id, qty) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'set', book_id: id, qty: parseInt(qty) }) });
+    fetchCart();
+}
