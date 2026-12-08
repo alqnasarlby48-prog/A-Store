@@ -4,45 +4,138 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <title>لوحة الإدارة | A Store</title>
+  <title>لوحة التحكم | A Store</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-ui).css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
 <body>
-  <header class="main-header">
-    <div class="logo-box">
-      <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display='none'" />
-      <span>A STORE</span>
-    </div>
-    <nav class="nav-links">
-      <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
-      <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <div class="admin-topbar__inner">
+        <a class="admin-brand" href="{{ url_for('admin_home') }}">
+          <img class="admin-brand__logo" src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="" onerror="this.style.display='none'" />
+          <span class="admin-brand__text">
+            <strong>{{ S.store_name or 'A STORE' }}</strong>
+            <small>لوحة الإدارة</small>
+          </span>
+        </a>
+        <div class="admin-topbar__actions">
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="admin-tabs">
+      <a class="admin-tab is-active" href="{{ url_for('admin_home') }}">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>الرئيسية</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_books') }}">
+        <svg viewBox="0 0 24 24"><path d="M4 19V6a3 3 0 0 1 3-3h12v16H7a3 3 0 0 0-3 3z"/><path d="M4 19a3 3 0 0 0 3 3h12"/></svg>
+        <span>الكتب</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_orders') }}">
+        <svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+        <span>الطلبات</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_settings') }}">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>الإعدادات</span>
+      </a>
     </nav>
-  </header>
 
-  <main class="admin-dashboard">
-    <div class="admin-tabs">
-      <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+    <div class="page-head">
+      <div>
+        <h1>لوحة التحكم</h1>
+        <p>نظرة سريعة على المتجر · {{ today_text() }}</p>
+      </div>
+      <div class="page-head__actions">
+        <button type="button" class="a-btn a-btn--ghost a-btn--sm" id="refreshStats">تحديث الأرقام</button>
+        <a class="a-btn a-btn--primary a-btn--sm" href="{{ url_for('admin_books_new') }}">إضافة كتاب</a>
+      </div>
     </div>
 
-    <section class="admin-section active">
-      <div class="stats-grid">
-        <div class="stat-card"><span class="stat-number" id="totalBooksCount">0</span><span class="stat-label">كتاب</span></div>
-        <div class="stat-card"><span class="stat-number" id="newOrdersCount">0</span><span class="stat-label">طلب جديد</span></div>
-        <div class="stat-card"><span class="stat-number" id="pendingPaymentsCount">0</span><span class="stat-label">دفع منتظر تأكيد</span></div>
-        <div class="stat-card"><span class="stat-number" id="lowStockCount">0</span><span class="stat-label">مخزون قليل</span></div>
-        <div class="stat-card full-width"><span class="stat-number" id="totalRevenue">0 ج.م</span><span class="stat-label">مدفوع</span></div>
-      </div>
-      <div class="admin-actions-bar">
-        <button type="button" class="add-book-main-btn" onclick="location.href='{{ url_for('admin_books_new') }}'"><i class="fa-solid fa-plus"></i> إضافة كتاب</button>
-        <button type="button" class="logout-btn" onclick="window.location.href='{{ url_for('home') }}'">تسجيل خروج</button>
-      </div>
+    <div class="notify-hint" id="notifyHint" hidden></div>
+
+    <section class="kpi-grid">
+      <article class="kpi kpi--cyan">
+        <div class="kpi__top">
+          <span class="kpi__label">إجمالي الطلبات</span>
+          <span class="kpi__icon"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg></span>
+        </div>
+        <strong class="kpi__value" id="kpiOrders">—</strong>
+        <span class="kpi__sub" id="kpiOrdersSub">بيتم التحميل…</span>
+      </article>
+      <article class="kpi kpi--green">
+        <div class="kpi__top">
+          <span class="kpi__label">الإيرادات المحصّلة</span>
+          <span class="kpi__icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg></span>
+        </div>
+        <strong class="kpi__value" id="kpiRevenue">—</strong>
+        <span class="kpi__sub" id="kpiRevenueSub">بيتم التحميل…</span>
+      </article>
+      <article class="kpi kpi--amber">
+        <div class="kpi__top">
+          <span class="kpi__label">طلبات النهارده</span>
+          <span class="kpi__icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 11h18"/></svg></span>
+        </div>
+        <strong class="kpi__value" id="kpiToday">—</strong>
+        <span class="kpi__sub" id="kpiTodaySub">بيتم التحميل…</span>
+      </article>
+      <article class="kpi kpi--violet">
+        <div class="kpi__top">
+          <span class="kpi__label">إيرادات الشهر</span>
+          <span class="kpi__icon"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg></span>
+        </div>
+        <strong class="kpi__value" id="kpiMonth">—</strong>
+        <span class="kpi__sub" id="kpiMonthSub">بيتم التحميل…</span>
+      </article>
     </section>
-  </main>
+
+    <div class="dash-row">
+      <section class="a-card">
+        <div class="a-card__head">
+          <h2 class="a-card__title">الطلبات والإيرادات</h2>
+          <span class="a-card__hint">مقارنة بالفترة اللي قبلها</span>
+        </div>
+        <div class="period-list" id="periodList"></div>
+      </section>
+      <section class="a-card">
+        <div class="a-card__head">
+          <h2 class="a-card__title">حالة الطلبات</h2>
+          <span class="a-card__hint" id="statusHint">—</span>
+        </div>
+        <div class="status-list" id="statusList"></div>
+      </section>
+    </div>
+
+    <div class="dash-row dash-row--wide">
+      <section class="a-card">
+        <div class="a-card__head">
+          <h2 class="a-card__title">أكتر الكتب مبيعاً</h2>
+          <span class="a-card__hint">من غير الطلبات الملغية</span>
+        </div>
+        <div class="rank-list" id="topBooks"></div>
+      </section>
+      <section class="a-card">
+        <div class="a-card__head">
+          <h2 class="a-card__title">الكتالوج والمخزون</h2>
+          <a class="a-card__link" href="{{ url_for('admin_books') }}">إدارة الكتب</a>
+        </div>
+        <div class="catalog-grid" id="catalogBox"></div>
+      </section>
+    </div>
+
+    <section class="a-card">
+      <div class="a-card__head">
+        <h2 class="a-card__title">أحدث الطلبات</h2>
+        <a class="a-card__link" href="{{ url_for('admin_orders') }}">كل الطلبات</a>
+      </div>
+      <div class="recent-list" id="recentOrders"></div>
+    </section>
+  </div>
   <script src="{{ url_for('static', filename='javascript/A.store(admin).js') }}"></script>
 </body>
 </html>

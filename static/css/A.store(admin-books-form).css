@@ -1,132 +1,65 @@
-.form-container-box {
-  background: #141a23;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 30px;
-  color: #fff;
+/* ============================================================
+   فورم إضافة/تعديل كتاب
+   ============================================================ */
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
 }
 
-.admin-book-form .form-group {
-  margin-bottom: 20px;
-}
+.form-grid .a-field--full { grid-column: 1 / -1; }
 
-.admin-book-form label {
-  display: block;
-  margin-bottom: 8px;
-  color: #cfd8dc;
-  font-size: 0.95rem;
-}
-
-.admin-book-form input[type="text"],
-.admin-book-form input[type="number"],
-.admin-book-form textarea {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  padding: 12px 15px;
-  color: #fff;
-  font-size: 1rem;
-  outline: none;
-  transition: border-color 0.3s;
-  box-sizing: border-box;
-}
-
-.admin-book-form input:focus,
-.admin-book-form textarea:focus {
-  border-color: #00e5ff;
-}
-
-.checkbox-group {
+.form-card__foot {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 25px;
-  cursor: pointer;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--a-line);
 }
 
-.checkbox-group input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #00e5ff;
-}
-
-.form-actions {
+.image-preview {
   display: flex;
-  gap: 15px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 14px;
+  background: var(--a-panel-2);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
 }
 
-.form-actions .save-btn {
-  flex: 1;
-  background: #00bcd4;
-  color: #000;
-  font-weight: bold;
-  border: none;
-  padding: 14px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: 0.3s;
-}
-
-.form-actions .save-btn:hover {
-  background: #00e5ff;
-}
-
-.form-actions .cancel-btn {
-  flex: 1;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  border: none;
-  padding: 14px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: 0.3s;
-}
-
-.form-actions .cancel-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-
-
-/* تنسيق صندوق زر رفع الملفات  */
-input[type="file"] {
-  display: block;
-  width: 100%;
-  padding: 10px;
-  background-color: #0f172a; 
-  color: #94a3b8; 
-  border: 1px solid #334155; 
+.image-preview__box {
+  width: 62px;
+  height: 82px;
+  flex: 0 0 auto;
   border-radius: 8px;
-  font-family: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  transition: all 0.3s ease;
+  overflow: hidden;
+  background: linear-gradient(135deg, #16222d, #0d141b);
+  display: grid;
+  place-items: center;
+  color: rgba(0, 229, 255, 0.4);
+  font-weight: 800;
 }
 
-/* تخصيص زر الـ Choose File الافتراضي للمتصفح */
-input[type="file"]::file-selector-button {
-  background-color: #06b6d4; 
-  color: #0f172a; 
-  padding: 8px 14px;
-  border: none;
-  border-radius: 6px;
-  font-weight: bold;
-  font-family: inherit;
-  cursor: pointer;
-  margin-left: 12px;
-  transition: background-color 0.3s ease;
+.image-preview__box img { width: 100%; height: 100%; object-fit: cover; }
+.image-preview p { margin: 0; font-size: 0.82rem; color: var(--a-muted); line-height: 1.7; }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--a-panel-2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
 }
 
+.checkbox-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--a-cyan); cursor: pointer; }
+.checkbox-row label { font-size: 0.9rem; font-weight: 700; color: #dbe6ec; cursor: pointer; }
 
-input[type="file"]::file-selector-button:hover {
-  background-color: #22d3ee;
-}
-
-input[type="file"]:focus {
-  outline: none;
-  border-color: #06b6d4;
-  box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.15);
+@media (max-width: 640px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
 }

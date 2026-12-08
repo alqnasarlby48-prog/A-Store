@@ -1,18 +1,36 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>تسجيل الدخول | A Store</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-ui).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(login).css') }}" />
 </head>
-<body style="display:flex; justify-content:center; align-items:center; height:100vh; background-color: #080a0c;">
-  <form method="POST" style="background:#11161d; padding:40px; border-radius:15px; border:1px solid #00e5ff; text-align:center; width:300px; box-shadow: 0 10px 30px rgba(0, 229, 255, 0.1);">
-    <h2 style="color:#fff; margin-bottom:20px;">دخول الإدارة</h2>
-    <input type="text" name="user" placeholder="اسم المستخدم" required style="width:100%; padding:12px; margin-bottom:15px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#fff;"><br>
-    <input type="password" name="password" placeholder="كلمة المرور" required style="width:100%; padding:12px; margin-bottom:15px; border-radius:8px; border:1px solid #334155; background:#0f172a; color:#fff;"><br>
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-    <button type="submit" style="width:100%; padding:12px; background:#00e5ff; border:none; border-radius:8px; font-weight:bold; cursor:pointer; font-size:1rem;">دخول</button>
-  </form>
+<body>
+  <div class="login-wrap">
+    <form method="POST" class="login-card">
+      <div class="login-card__mark">A</div>
+      <h1>دخول الإدارة</h1>
+      <p class="sub">لوحة تحكم {{ S.store_name or 'A STORE' }}</p>
+
+      {% with msgs = get_flashed_messages() %}
+      {% if msgs %}<div class="login-flash">{{ msgs[0] }}</div>{% endif %}
+      {% endwith %}
+
+      <div class="a-field">
+        <label for="loginUser">اسم المستخدم</label>
+        <input class="a-input" id="loginUser" type="text" name="user" autocomplete="username" required />
+      </div>
+      <div class="a-field">
+        <label for="loginPass">كلمة المرور</label>
+        <input class="a-input" id="loginPass" type="password" name="password" autocomplete="current-password" required />
+      </div>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button type="submit" class="a-btn a-btn--primary">دخول</button>
+      <a class="login-back" href="{{ url_for('home') }}">رجوع للمتجر</a>
+    </form>
+  </div>
 </body>
 </html>

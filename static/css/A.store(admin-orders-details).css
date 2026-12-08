@@ -1,111 +1,153 @@
-.order-details-card {
-  background: #141a23;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 30px;
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
+/* ============================================================
+   صفحة تفاصيل الطلب — العميل، الكتب، الدفع، ومصدر الطلب
+   ============================================================ */
 
-.customer-info-box,
-.order-summary-box {
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  padding: 18px 20px;
-  font-size: 0.95rem;
-  color: #cfd8dc;
-  line-height: 1.8;
-}
-
-.order-items-box {
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  padding: 18px 20px;
+.order-hero {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 1rem;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: var(--a-radius);
+  background:
+    radial-gradient(500px 200px at 100% 0%, rgba(0, 229, 255, 0.12), transparent 70%),
+    var(--a-panel);
+  border: 1px solid var(--a-line-cyan);
 }
 
-.update-status-form {
+.order-hero__code {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  margin-top: 10px;
+  gap: 2px;
 }
 
-.update-status-form label {
-  display: block;
-  margin-bottom: 6px;
-  color: #b0bec5;
-  font-size: 0.92rem;
+.order-hero__code span { font-size: 0.75rem; color: var(--a-muted); }
+
+.order-hero__code strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--a-cyan);
+  letter-spacing: 1px;
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 
-.update-status-form select {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  padding: 12px 15px;
-  color: #fff;
-  font-size: 1rem;
-  outline: none;
-  cursor: pointer;
+.order-hero__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.order-hero__total { margin-inline-start: auto; text-align: end; }
+.order-hero__total strong { display: block; font-size: 1.5rem; font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+.order-hero__total span { font-size: 0.78rem; color: var(--a-muted); }
+
+/* ================= أقسام البيانات ================= */
+.info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+.info-list { display: flex; flex-direction: column; }
+
+.info-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+  font-size: 0.9rem;
 }
 
-.update-status-form select:focus {
-  border-color: #00e5ff;
-}
+.info-row:last-child { border-bottom: none; padding-bottom: 0; }
+.info-row > span { color: var(--a-muted); flex: 0 0 auto; font-size: 0.85rem; }
+.info-row > strong { color: #fff; font-weight: 700; text-align: end; word-break: break-word; }
+.info-row > strong a { color: #9fd8e4; text-decoration: none; }
+.info-row > strong a:hover { color: var(--a-cyan); }
 
-.update-status-form .save-btn {
-  background: #00bcd4;
-  color: #000;
-  font-weight: bold;
-  border: none;
-  padding: 14px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: 0.3s;
-  margin-top: 10px;
-}
+/* ================= جدول الكتب ================= */
+.items-table { display: flex; flex-direction: column; gap: 2px; }
 
-.update-status-form .save-btn:hover {
-  background: #00e5ff;
-}
-
-
-
-/*مشرحتلكش كل حاجه بسببك انت علشان كنت عمال تقولي انجز */
-/* تفاصيل الطلب: سطور البيانات والكتب */
-.order-items-box {
-  flex-direction: column;
-  align-items: stretch;
+.items-head,
+.items-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 90px 100px;
   gap: 10px;
+  align-items: center;
+  padding: 9px 4px;
+  font-size: 0.88rem;
 }
 
-.order-info-row {
+.items-head {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--a-muted);
+  border-bottom: 1px solid var(--a-line);
+  padding-bottom: 7px;
+}
+
+.items-row { border-bottom: 1px dashed rgba(255, 255, 255, 0.06); }
+.items-row:last-of-type { border-bottom: none; }
+
+.items-row__title { color: #fff; font-weight: 700; line-height: 1.6; }
+.items-row__title small { display: block; font-size: 0.76rem; font-weight: 600; color: var(--a-muted); }
+.items-row__qty { color: #dbe6ec; font-variant-numeric: tabular-nums; text-align: center; }
+.items-row__price { color: var(--a-muted); font-variant-numeric: tabular-nums; text-align: center; }
+.items-row__total { color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; text-align: end; }
+
+.totals-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--a-line);
   display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.totals-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.9rem; color: var(--a-muted); }
+.totals-row strong { color: #fff; font-variant-numeric: tabular-nums; }
+.totals-row--grand { padding-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.1); font-size: 1.02rem; }
+.totals-row--grand strong { color: var(--a-cyan); font-size: 1.15rem; }
+
+/* ================= تحديث الحالة ================= */
+.status-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; }
+
+.danger-zone {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 0;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 1px dashed rgba(255, 95, 95, 0.35);
+  border-radius: 14px;
+  background: rgba(255, 95, 95, 0.05);
 }
 
-.order-info-row span { color: #8fa0ad; }
-.order-info-row strong { color: #fff; font-weight: 600; text-align: left; }
+.danger-zone p { margin: 0; font-size: 0.86rem; color: #ffb3b3; line-height: 1.7; }
 
-.order-item-line {
+.source-note {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: #fff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  padding-bottom: 8px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  border-radius: 11px;
+  background: rgba(0, 229, 255, 0.06);
+  border: 1px solid rgba(0, 229, 255, 0.2);
+  font-size: 0.82rem;
+  color: #a9e6f1;
 }
 
-.order-item-line:last-child { border-bottom: none; padding-bottom: 0; }
-.order-item-line small { color: #8fa0ad; }
+.source-note svg { width: 16px; height: 16px; flex: 0 0 auto; fill: none; stroke: var(--a-cyan); stroke-width: 1.9; stroke-linecap: round; }
+
+/* ================= موبايل ================= */
+@media (max-width: 900px) {
+  .info-grid { grid-template-columns: minmax(0, 1fr); }
+  .status-form { grid-template-columns: 1fr 1fr; }
+  .status-form .a-btn { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .order-hero__total { margin-inline-start: 0; text-align: start; }
+  .items-head { display: none; }
+  .items-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .items-row__qty { text-align: end; }
+  .items-row__price { display: none; }
+  .items-row__total { text-align: end; }
+}

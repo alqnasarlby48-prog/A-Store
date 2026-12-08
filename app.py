@@ -1,4 +1,5 @@
-import os, re, secrets, time, base64, hmac, hashlib, gzip
+import os, re, secrets, time, base64, hmac, hashlib, gzip, json, threading
+import urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 from flask import (Flask, render_template, request, jsonify, session, redirect, url_for, g, flash, abort)
@@ -11,7 +12,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "super_secret_key_123456")
+
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    SECRET_KEY = secrets.token_hex(32)
+    print("⚠️  SECRET_KEY مش متحدد في البيئة — باستخدام مفتاح مؤقت، والجلسات هتتصفّر مع كل تشغيل.")
+app.secret_key = SECRET_KEY
 
 # إعدادات الحماية والكوكيز
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
@@ -23,10 +29,15 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
 
 # رابط الداتابيز (بيقرا من البيئة الأول)
-MONGO_URI = os.environ.get("MONGO_URI", "mongodb+srv://alqnasalrby48_db_user:admin2010@cluster0.rqvh5tx.mongodb.net/?retryWrites=true&w=majority")
+# ⚠️ كل الإعدادات الحساسة من البيئة بس، ومفيش أي قيمة افتراضية في الكود.
+MONGO_URI = os.environ.get("MONGO_URI", "").strip()
 DB_NAME = os.environ.get("DB_NAME", "astore_db")
-ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+ADMIN_USER = (os.environ.get("ADMIN_USER", "admin").strip() or "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "").strip()  # فاضي = الدخول للإدارة مقفول
+
+class ConfigError(Exception):
+    """إعداد ناقص في البيئة."""
+    pass
 
 # ---- دالة الاتصال بقاعدة البيانات ----
 # عميل واحد مشترك: قبل كده كان بيعمل اتصال جديد لكل طلب،
@@ -35,6 +46,8 @@ _client = None
 
 def db():
     global _client
+    if not MONGO_URI:
+        raise ConfigError()
     if _client is None:
         _client = MongoClient(
             MONGO_URI,
@@ -78,6 +91,7 @@ def ensure_indexes():
         d.orders.create_index("code", unique=True)
         d.orders.create_index([("status", 1), ("created_at", -1)])
         d.orders.create_index("payment_status")
+        d.orders.create_index([("created_at", -1)])   # ترتيب الطلبات وإحصائيات الفترات
         d.books.create_index([("created_at", -1)])
         d.books.create_index([("grade", 1), ("subject", 1), ("teacher", 1)])
         _indexes_ready = True
@@ -88,13 +102,14 @@ DEFAULT_SETTINGS = {
     "store_name": "A STORE", "shipping": "60", "free_shipping_over": "0",
     "pay_cod": "1", "pay_vodafone": "1", "pay_instapay": "1", "pay_card": "0",
     "vodafone_number": "", "instapay_address": "",
+    # إشعارات الطلبات: تيليجرام (الأساسي، مفعّل افتراضيًا) + واتساب CallMeBot (بديل)
+    "notify_telegram": "1", "notify_tg_token": "", "notify_tg_chatid": "",
+    "notify_whatsapp": "0", "notify_wa_phone": "", "notify_wa_apikey": "",
 }
 
 def init_db():
     d = db()
     if d.settings.count_documents({}) == 0:
-      
-
         for k, v in DEFAULT_SETTINGS.items():
             d.settings.insert_one({"_id": k, "value": v})
 
@@ -108,11 +123,27 @@ def ensure_db_initialized():
         ensure_indexes()
         _db_initialized = True
 
-def settings():
+def read_settings():
+    return {r["_id"]: r["value"] for r in db().settings.find()}
+
+def settings(fresh=False):
+    """إعدادات المتجر المحفوظة.
+
+    fresh=True بيقرا من الداتابيز على طول وبيتخطى الكاش: صفحة الإعدادات في لوحة
+    الإدارة لازم تعرض اللي محفوظ فعلاً، مش نسخة قديمة عالقة في كاش worker تاني.
+    """
     try:
-        return cached("settings", 30, lambda: {r["_id"]: r["value"] for r in db().settings.find()})
+        if fresh:
+            return read_settings()
+        return cached("settings", 30, read_settings)
     except Exception:
-        return DEFAULT_SETTINGS
+        return dict(DEFAULT_SETTINGS)
+
+def settings_for_admin():
+    """كل الإعدادات (الافتراضي + اللي محفوظ) عشان الفورم يفتح على القيم الحقيقية."""
+    s = dict(DEFAULT_SETTINGS)
+    s.update(settings(fresh=True))
+    return s
 
 def fix_id(doc):
     if doc and "_id" in doc:
@@ -144,6 +175,10 @@ PAY_METHODS = [
 PAY_LABELS = {k: label for k, label, _ in PAY_METHODS}
 # الطرق اللي بتطلب رقم عملية تحويل
 PAY_NEEDS_REF = {"vodafone", "instapay"}
+
+# حالات الطلب والدفع بالترتيب اللي بتظهر بيه في اللوحة
+ORDER_STATUSES = ["جديد", "مؤكد", "تم الشحن", "تم التسليم", "ملغي"]
+PAY_STATUSES = ["في انتظار التأكيد", "مدفوع", "فشل"]
 
 def enabled_pay_methods():
     s = settings()
@@ -189,7 +224,9 @@ def inject_globals():
         csrf_token=generate_csrf_token,
         cart_count=sum(cart.values()),
         S=settings(),
-        is_admin=bool(session.get("admin"))
+        is_admin=bool(session.get("admin")),
+        money=money,
+        today_text=today_text,
     )
 
 # ---- صفحات المتجر ----
@@ -210,8 +247,6 @@ def about(): return render_template("about.html")
 
 # ---- APIs للمتجر ----
 def public_book(b):
-    
-
     """بيمنع إن الغلاف (base64) يتبعت مع كل قائمة كتب — الصورة بتتحمل من /img/<id>."""
     b = fix_id(b)
     img = b.pop("image", None)
@@ -310,8 +345,6 @@ def api_cart():
 @app.route("/api/checkout-data")
 def api_checkout_data():
     items, subtotal, ship = cart_contents()
-   
-
     return jsonify({
         "cart": {"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship},
         "settings": settings(),
@@ -379,6 +412,13 @@ def api_do_checkout():
         "subtotal": subtotal, "shipping": ship,
         "total": subtotal + ship, "status": "جديد", "payment_status": "في انتظار التأكيد",
         "stock_restored": False,
+        # مصدر الطلب: عشان تعرف الطلب جاي منين وإيه نوع الجهاز اللي اتعمل منه
+        "source": {
+            "channel": "website",
+            "page": "/checkout",
+            "referrer": (request.headers.get("Referer") or "")[:300],
+            "user_agent": (request.headers.get("User-Agent") or "")[:200],
+        },
         "created_at": time.time()
     }
 
@@ -392,21 +432,327 @@ def api_do_checkout():
     session["cart"] = {}
     session.modified = True
     cache_clear("books")
-    
-
+    # إشعار صاحب المتجر (واتساب/تيليجرام) — في الخلفية، ومش بيوقف الطلب لو فشل
+    notify_order_async(order)
     return jsonify({"status": "success", "url": f"/order/{code}"})
 
 def cairo_time(ts):
+    """التاريخ والوقت بتوقيت القاهرة بصيغة مقروءة: 08/12/2026 - 9:41 م"""
     try:
-        ts = float(ts)
-        try:
-            from zoneinfo import ZoneInfo
-            dt = datetime.fromtimestamp(ts, ZoneInfo("Africa/Cairo"))
-        except Exception:
-            dt = datetime.fromtimestamp(ts, timezone(timedelta(hours=2)))
-        return dt.strftime("%d/%m/%Y - %I:%M %p")
+        dt = datetime.fromtimestamp(float(ts), _tz_cairo())
+        hour = dt.hour % 12 or 12
+        ampm = "م" if dt.hour >= 12 else "ص"
+        return f"{dt.day:02d}/{dt.month:02d}/{dt.year} - {hour}:{dt.minute:02d} {ampm}"
     except Exception:
         return ""
+
+# ============================================================
+#  أدوات لوحة الإدارة: التواريخ، شكل الطلب، والإحصائيات
+# ============================================================
+def _tz_cairo():
+    """توقيت القاهرة (بيتعامل مع التوقيت الصيفي لوحده)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo("Africa/Cairo")
+    except Exception:
+        return timezone(timedelta(hours=2))
+
+def cairo_now():
+    return datetime.now(_tz_cairo())
+
+AR_WEEKDAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+             "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+def today_text():
+    d = cairo_now()
+    return f"{AR_WEEKDAYS[d.weekday()]} {d.day} {AR_MONTHS[d.month - 1]} {d.year}"
+
+def money(v):
+    """رقم بفواصل آلاف، من غير كسور لو مفيش كسور."""
+    v = num(v, 0)
+    if abs(v - round(v)) < 0.005:
+        return f"{int(round(v)):,}"
+    return f"{v:,.2f}"
+
+def device_label(ua):
+    ua = str(ua or "")
+    if not ua:
+        return "مش معروف"
+    if "Mobi" in ua or "Android" in ua or "iPhone" in ua:
+        return "موبايل"
+    return "كمبيوتر"
+
+def order_admin_view(o):
+    """شكل الطلب اللي بيتبعت للوحة: كل اللي محتاجه عشان تقرا الطلب من نظرة واحدة."""
+    o = fix_id(o)
+    items = o.get("items") or []
+    for it in items:
+        it["qty"] = int(num(it.get("qty", 0)))
+        it["price"] = num(it.get("price", 0))
+        it["line_total"] = it["price"] * it["qty"]
+    o["items"] = items
+    o["created_ts"] = num(o.get("created_at", 0))
+    o["created_at_text"] = cairo_time(o.get("created_at", 0))
+    o["items_count"] = len(items)
+    o["qty_total"] = sum(it["qty"] for it in items)
+    o["items_brief"] = "، ".join(str(it.get("title", "")) for it in items[:2])
+    o["payment_method_label"] = o.get("payment_method") or PAY_LABELS.get(o.get("payment_method_key", ""), "—")
+    o["total"] = num(o.get("total", 0))
+    o["subtotal"] = num(o.get("subtotal", 0))
+    o["shipping"] = num(o.get("shipping", 0))
+    src = o.get("source") or {}
+    if isinstance(src, str):
+        src = {"channel": src}
+    o["source_channel"] = src.get("channel") or "website"
+    o["source_label"] = "الموقع — صفحة إتمام الطلب" if o["source_channel"] == "website" else str(o["source_channel"])
+    o["source_referrer"] = src.get("referrer") or ""
+    o["device_label"] = device_label(src.get("user_agent"))
+    return o
+
+def _period_bounds():
+    """بدايات ونهايات الفترات اللي اللوحة بتحسب عليها (بتوقيت القاهرة)."""
+    now = cairo_now()
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    tomorrow = today + timedelta(days=1)
+    week = today - timedelta(days=6)              # آخر 7 أيام شاملة النهارده
+    month = today.replace(day=1)                  # الشهر الحالي
+    prev_today = today - timedelta(days=1)
+    prev_week = week - timedelta(days=7)
+    prev_month = (month - timedelta(days=1)).replace(day=1)
+    t = lambda d: d.timestamp()
+    return {
+        "today": (t(today), t(tomorrow)),
+        "week": (t(week), t(tomorrow)),
+        "month": (t(month), t(tomorrow)),
+        "prev_today": (t(prev_today), t(today)),
+        "prev_week": (t(prev_week), t(week)),
+        "prev_month": (t(prev_month), t(month)),
+    }
+
+def _sum_period(orders, lo, hi):
+    """عدد الطلبات وقيمتها في فترة (الملغي مبيتحسبش في الإيراد)."""
+    sel = [o for o in orders if lo <= num(o.get("created_at", 0), 0) < hi]
+    revenue = sum(num(o.get("total", 0)) for o in sel if o.get("status") != "ملغي")
+    paid = sum(num(o.get("total", 0)) for o in sel
+               if o.get("status") != "ملغي" and o.get("payment_status") == "مدفوع")
+    return {"orders": len(sel), "revenue": revenue, "paid": paid}
+
+def _pct_change(cur, prev):
+    """نسبة التغيير عن الفترة اللي فاتت. None معناها مفيش بيانات للمقارنة."""
+    if prev <= 0:
+        return None if cur <= 0 else 100.0
+    return (cur - prev) / prev * 100.0
+
+def build_admin_stats():
+    """كل أرقام الداشبورد من قراءة واحدة للطلبات (المتجر صغير، فده أسرع وأبسط من aggregation)."""
+    d = db()
+    books_total = d.books.count_documents({})
+    books_low = d.books.count_documents({"stock": {"$lte": 3, "$gt": 0}})
+    books_out = d.books.count_documents({"stock": {"$lte": 0}})
+    units = sum(int(num(b.get("stock", 0))) for b in d.books.find({}, {"stock": 1}))
+
+    orders = list(d.orders.find({}, {
+        "code": 1, "name": 1, "phone": 1, "governorate": 1, "total": 1, "status": 1,
+        "payment_status": 1, "payment_method": 1, "payment_method_key": 1,
+        "created_at": 1, "items": 1, "source": 1, "shipping": 1, "subtotal": 1,
+    }))
+
+    by_status = {s: 0 for s in ORDER_STATUSES}
+    for o in orders:
+        st = o.get("status") or "جديد"
+        by_status[st] = by_status.get(st, 0) + 1
+    total_orders = len(orders)
+    live = [o for o in orders if o.get("status") != "ملغي"]
+    orders_total = sum(num(o.get("total", 0)) for o in live)
+    paid_total = sum(num(o.get("total", 0)) for o in live if o.get("payment_status") == "مدفوع")
+    awaiting = sum(1 for o in orders if o.get("payment_status") == "في انتظار التأكيد")
+    need_action = by_status.get("جديد", 0) + by_status.get("مؤكد", 0)
+
+    b = _period_bounds()
+    periods = []
+    for key, label, prev_key in (("today", "النهارده", "prev_today"),
+                                 ("week", "آخر 7 أيام", "prev_week"),
+                                 ("month", "الشهر الحالي", "prev_month")):
+        cur = _sum_period(orders, *b[key])
+        prev = _sum_period(orders, *b[prev_key])
+        cur["key"] = key
+        cur["label"] = label
+        cur["delta_orders"] = _pct_change(cur["orders"], prev["orders"])
+        cur["delta_revenue"] = _pct_change(cur["revenue"], prev["revenue"])
+        cur["prev_orders"] = prev["orders"]
+        cur["prev_revenue"] = prev["revenue"]
+        periods.append(cur)
+
+    top = {}
+    for o in live:
+        for it in (o.get("items") or []):
+            title = str(it.get("title") or "—")
+            teacher = str(it.get("teacher") or "")
+            row = top.setdefault((title, teacher), {"title": title, "teacher": teacher, "qty": 0, "revenue": 0.0})
+            q = int(num(it.get("qty", 0)))
+            row["qty"] += q
+            row["revenue"] += num(it.get("price", 0)) * q
+    top_books = sorted(top.values(), key=lambda r: (-r["qty"], -r["revenue"]))[:5]
+    top_max = max([r["qty"] for r in top_books] or [1]) or 1
+    for r in top_books:
+        r["pct"] = round(r["qty"] / top_max * 100)
+
+    recent = sorted(orders, key=lambda o: num(o.get("created_at", 0)), reverse=True)[:5]
+    s = settings()
+    return {
+        "today_text": today_text(),
+        "orders": {
+            "total": total_orders,
+            "need_action": need_action,
+            "awaiting_payment": awaiting,
+            "completed": by_status.get("تم التسليم", 0),
+            "cancelled": by_status.get("ملغي", 0),
+            "by_status": [{"status": k, "count": v,
+                            "pct": round(v / total_orders * 100) if total_orders else 0}
+                           for k, v in by_status.items()],
+        },
+        "revenue": {
+            "orders_total": orders_total,
+            "paid_total": paid_total,
+            "unpaid_total": orders_total - paid_total,
+            "avg": (orders_total / len(live)) if live else 0,
+        },
+        "periods": periods,
+        "books": {"total": books_total, "low": books_low, "out": books_out, "units": units},
+        "top_books": top_books,
+        "recent": [order_admin_view(o) for o in recent],
+        "notifications": {
+            "telegram": str(s.get("notify_telegram", "0")) == "1",
+            "telegram_ready": str(s.get("notify_telegram", "0")) == "1" and bool(str(s.get("notify_tg_token", "")).strip()) and bool(str(s.get("notify_tg_chatid", "")).strip()),
+            "whatsapp": str(s.get("notify_whatsapp", "0")) == "1",
+            "whatsapp_ready": str(s.get("notify_whatsapp", "0")) == "1" and bool(str(s.get("notify_wa_phone", "")).strip()) and bool(str(s.get("notify_wa_apikey", "")).strip()),
+        },
+        # أسماء قديمة عشان أي حاجة قديمة بتقرا من الـ endpoint ده تفضل شغالة
+        "books_count": books_total, "new": by_status.get("جديد", 0),
+        "pending": awaiting, "low": books_low, "revenue_paid": paid_total,
+    }
+
+# ============================================================
+#  إشعارات الطلبات (واتساب CallMeBot / بوت تيليجرام)
+#  الاتنين اختياريين ومجانيين، والفشل فيهم مبيأثرش على الطلب نفسه.
+# ============================================================
+NOTIFY_TIMEOUT = 6
+
+def order_notification_text(o):
+    """نص الرسالة اللي بتتبعت لصاحب المتجر مع كل طلب جديد."""
+    s = settings()
+    items = o.get("items") or []
+    lines = [
+        f"🛒 طلب جديد في {s.get('store_name') or 'A STORE'}",
+        f"رقم الطلب: {o.get('code', '')}",
+        f"العميل: {o.get('name', '')}",
+        f"الموبايل: {o.get('phone', '')}",
+        f"المحافظة: {o.get('governorate', '')}",
+    ]
+    if o.get("address"):
+        lines.append(f"العنوان: {o.get('address')}")
+    lines.append("")
+    lines.append("الكتب:")
+    for it in items:
+        qty = int(num(it.get("qty", 0)))
+        price = num(it.get("price", 0))
+        lines.append(f"• {it.get('title', '')} ×{qty} = {money(price * qty)} ج.م")
+    lines.append("")
+    lines.append(f"الإجمالي: {money(o.get('total', 0))} ج.م (شحن {money(o.get('shipping', 0))} ج.م)")
+    lines.append(f"طريقة الدفع: {o.get('payment_method') or '—'}")
+    if o.get("payment_ref"):
+        lines.append(f"رقم العملية: {o.get('payment_ref')}")
+    if o.get("notes"):
+        lines.append(f"ملاحظات: {o.get('notes')}")
+    lines.append(f"الوقت: {cairo_time(o.get('created_at', 0))}")
+    return "\n".join(lines)
+
+def _http_get(url, timeout=NOTIFY_TIMEOUT):
+    req = urllib.request.Request(url, headers={"User-Agent": "AStore-Notifier/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.read(2000).decode("utf-8", "ignore")
+
+def _http_post_json(url, payload, timeout=NOTIFY_TIMEOUT):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={
+        "Content-Type": "application/json", "User-Agent": "AStore-Notifier/1.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.read(2000).decode("utf-8", "ignore")
+
+def notify_whatsapp(text, s):
+    """رسالة واتساب عن طريق CallMeBot (بيوصل على الرقم المسجل عندهم بس)."""
+    phone = str(s.get("notify_wa_phone", "") or "").strip()
+    key = str(s.get("notify_wa_apikey", "") or "").strip()
+    if not phone or not key:
+        return False, "رقم الواتساب أو الـ API key مش متحددين"
+    url = "https://api.callmebot.com/whatsapp.php?" + urllib.parse.urlencode(
+        {"phone": phone, "text": text, "apikey": key})
+    try:
+        status, body = _http_get(url)
+        low = body.lower()
+        ok = 200 <= status < 300 and not any(w in low for w in ("error", "invalid", "not registered"))
+        return ok, (body.strip()[:180] or f"HTTP {status}")
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"[:180]
+
+def notify_telegram(text, s):
+    """رسالة تيليجرام عن طريق بوت بتاعك."""
+    token = str(s.get("notify_tg_token", "") or "").strip()
+    chat = str(s.get("notify_tg_chatid", "") or "").strip()
+    if not token or not chat:
+        return False, "توكن البوت أو الـ chat id مش متحددين"
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    try:
+        status, body = _http_post_json(url, {"chat_id": chat, "text": text,
+                                            "disable_web_page_preview": True})
+        ok = False
+        try:
+            ok = bool(json.loads(body).get("ok"))
+        except Exception:
+            ok = 200 <= status < 300 and '"ok":true' in body.replace(" ", "").lower()
+        return ok, (body.strip()[:180] or f"HTTP {status}")
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"[:180]
+
+def notify_send(text, s, channels):
+    results = []
+    for ch in channels:
+        if ch == "whatsapp":
+            ok, msg = notify_whatsapp(text, s)
+        elif ch == "telegram":
+            ok, msg = notify_telegram(text, s)
+        else:
+            continue
+        if not ok:
+            print(f"⚠️ إشعار {ch} مابعتش: {msg}")
+        results.append({"channel": ch, "ok": ok, "message": msg})
+    return results
+
+def notify_settings():
+    """الإعدادات كاملة (الافتراضي + المحفوظ) زي ما هي محتاجة للإشعارات."""
+    s = dict(DEFAULT_SETTINGS)
+    try:
+        s.update(settings(fresh=True))
+    except Exception:
+        pass
+    return s
+
+def notify_order_async(order):
+    """بيبعت إشعار الطلب في ثريد لوحده: لو الإشعار وقع أو اتأخر، الطلب بيكمل عادي."""
+    try:
+        s = notify_settings()
+        channels = []
+        if str(s.get("notify_whatsapp", "0")) == "1":
+            channels.append("whatsapp")
+        if str(s.get("notify_telegram", "0")) == "1":
+            channels.append("telegram")
+        if not channels:
+            return
+        text = order_notification_text(order)
+        threading.Thread(target=notify_send, args=(text, s, channels), daemon=True).start()
+    except Exception as e:
+        print("⚠️ إشعار الطلب مابعتش:", type(e).__name__, e)
 
 @app.route("/order/<code>")
 def order_done(code):
@@ -420,10 +766,13 @@ def order_done(code):
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     if request.method == "POST":
-        if request.form.get("user") == ADMIN_USER and request.form.get("password") == ADMIN_PASSWORD:
+        if not ADMIN_PASSWORD:
+            flash("ADMIN_PASSWORD مش متحدد في البيئة، لازم تحدده الأول قبل الدخول للإدارة.")
+        elif request.form.get("user") == ADMIN_USER and request.form.get("password") == ADMIN_PASSWORD:
             session["admin"] = True
             return redirect(url_for("admin_home"))
-        flash("بيانات الدخول غلط.")
+        else:
+            flash("بيانات الدخول غلط.")
     return render_template("login.html")
 
 @app.route("/admin/logout")
@@ -446,28 +795,42 @@ def admin_books_new(bid=None): return render_template("A.store(admin-books-form)
 
 @app.route("/admin/orders")
 @admin_required
-def admin_orders(): return render_template("A.store(admin-orders).html")
+def admin_orders():
+    orders = [order_admin_view(o) for o in db().orders.find().sort("created_at", -1)]
+    return render_template(
+        "A.store(admin-orders).html",
+        orders=orders,
+        statuses=ORDER_STATUSES,
+        pay_statuses=PAY_STATUSES,
+        pay_options=[{"key": k, "label": label} for k, label, _ in PAY_METHODS],
+    )
 
 @app.route("/admin/orders/<code>")
 @admin_required
-def admin_order_details(code): return render_template("A.store(admin-order-details).html")
+def admin_order_details(code):
+    o = db().orders.find_one({"code": code})
+    if not o:
+        abort(404)
+    return render_template(
+        "A.store(admin-order-details).html",
+        order=order_admin_view(o),
+        statuses=ORDER_STATUSES,
+        pay_statuses=PAY_STATUSES,
+    )
 
 @app.route("/admin/settings")
 @admin_required
-def admin_settings(): return render_template("A.store(admin-settings).html")
+def admin_settings():
+    # ⚠️ قبل كده الصفحة كانت بتترندر من غير أي بيانات، والفورم كان فيه قيم ثابتة
+    # في الـ HTML (A STORE و 60 و 0 وخانات فاضية)، فالحفظ كان بيتم فعلاً في
+    # الداتابيز وبعد الريفريش الفورم يرجع يعرض القيم القديمة.
+    return render_template("A.store(admin-settings).html", s=settings_for_admin())
 
 # ---- APIs للوحة الإدارة ----
 @app.route("/api/admin/stats")
 @admin_required
 def api_admin_stats():
-    d = db()
-    return jsonify({
-        "books": d.books.count_documents({}),
-        "new": d.orders.count_documents({"status": "جديد"}),
-        "pending": d.orders.count_documents({"payment_status": "في انتظار التأكيد"}),
-        "low": d.books.count_documents({"stock": {"$lte": 3}}),
-        "revenue": sum(num(o.get("total", 0)) for o in d.orders.find({"payment_status": "مدفوع"}))
-    })
+    return jsonify(build_admin_stats())
 
 @app.route("/api/admin/books/<bid>")
 @admin_required
@@ -493,8 +856,6 @@ def api_save_book(bid=None):
 
     book = {
         "title": f["title"], "teacher": f["teacher"], "grade": f["grade"], "subject": f["subject"],
-       
-
         "price": float(f["price"]), "stock": int(f["stock"]), "description": f.get("description", ""),
         "featured": 1 if f.get("featured") == "1" else 0
     }
@@ -521,7 +882,8 @@ def api_delete_book(bid):
 @app.route("/api/admin/orders")
 @admin_required
 def api_admin_orders():
-    return jsonify([fix_id(o) for o in db().orders.find().sort("_id", -1)])
+    orders = [order_admin_view(o) for o in db().orders.find().sort("created_at", -1)]
+    return jsonify(orders)
 
 @app.route("/api/admin/orders/<code>")
 @admin_required
@@ -529,9 +891,30 @@ def api_admin_order(code):
     o = db().orders.find_one({"code": code})
     if not o:
         return jsonify({"status": "error", "message": "الطلب مش موجود"}), 404
-    o = fix_id(o)
-    o["created_at_text"] = cairo_time(o.get("created_at", 0))
-    return jsonify(o)
+    return jsonify(order_admin_view(o))
+
+@app.route("/admin/orders/<code>/delete", methods=["POST"])
+@admin_required
+def api_delete_order(code):
+    """حذف الطلب نهائياً، وبيرجّع الكتب للمخزون لو كانت متخصمة منه."""
+    d = db()
+    o = d.orders.find_one({"code": code})
+    if not o:
+        return jsonify({"status": "error", "message": "الطلب مش موجود، ممكن يكون اتحذف قبل كده"}), 404
+
+    restored = False
+    if not o.get("stock_restored"):
+        for it in (o.get("items") or []):
+            try:
+                d.books.update_one({"_id": ObjectId(it["book_id"])},
+                                   {"$inc": {"stock": int(num(it.get("qty", 0)))}})
+                restored = True
+            except Exception:
+                pass
+
+    d.orders.delete_one({"code": code})
+    cache_clear("books")
+    return jsonify({"status": "success", "code": code, "stock_restored": restored})
 
 @app.route("/admin/orders/<code>", methods=["POST"])
 @admin_required
@@ -569,24 +952,61 @@ def api_update_order(code):
         cache_clear("books")
     return jsonify({"status": "success"})
 
+@app.route("/api/admin/settings")
+@admin_required
+def api_get_settings():
+    # الصفحة بتقرا القيم المحفوظة من هنا بعد التحميل وبعد الحفظ،
+    # عشان اللي بيتحفظ هو اللي بيتعرض حتى لو الصفحة جاية من كاش المتصفح.
+    return jsonify(settings_for_admin())
+
+@app.route("/admin/settings/test-notify", methods=["POST"])
+@admin_required
+def api_test_notify():
+    """زرار «رسالة تجريبية»: بيبعت رسالة بإعدادات الفورم الحالية قبل الحفظ كمان."""
+    data = request.get_json(silent=True) or {}
+    channel = str(data.get("channel") or "all").strip()
+    s = notify_settings()
+    for k in ("notify_wa_phone", "notify_wa_apikey", "notify_tg_token", "notify_tg_chatid", "store_name"):
+        if k in data and data.get(k) is not None:
+            s[k] = str(data.get(k)).strip()
+
+    channels = ["whatsapp", "telegram"] if channel == "all" else [channel]
+    channels = [c for c in channels if c in ("whatsapp", "telegram")]
+    if not channels:
+        return jsonify({"status": "error", "message": "قناة غير معروفة"}), 400
+
+    text = (f"🔔 رسالة تجريبية من {s.get('store_name') or 'A STORE'}\n"
+            "لو وصلتك الرسالة دي يبقى الإشعارات شغالة تمام ✅\n" + today_text())
+    results = notify_send(text, s, channels)
+    ok = any(r["ok"] for r in results)
+    return jsonify({"status": "success" if ok else "error", "results": results})
+
 @app.route("/admin/settings", methods=["POST"])
 @admin_required
 def api_update_settings():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
     for k, v in data.items():
-        db().settings.update_one({"_id": k}, {"$set": {"value": v}}, upsert=True)
+        if not isinstance(k, str) or not k:
+            continue
+        # القيم بتتخزن نص زي ما الفورم بيبعتها، والقراءة بتقارن بيها كنص
+        val = "" if v is None else str(v).strip()
+        db().settings.update_one({"_id": k}, {"$set": {"value": val}}, upsert=True)
     cache_clear("settings")
-    return jsonify({"status": "success"})
+    # بنرجّع اللي اتخزن فعلاً، مش رسالة نجاح وخلاص
+    return jsonify({"status": "success", "settings": settings_for_admin()})
 
 # ---- سرعة: ضغط الردود النصية + كاش للملفات الثابتة ----
 GZIP_TYPES = ("text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml")
 
 @app.after_request
 def speed_headers(resp):
+    # صفحات لوحة الإدارة ميتكاشش خالص: بعد الحفظ لازم الريفريش يجيب القيم الجديدة
+    if request.path.startswith("/admin") and resp.mimetype == "text/html":
+        resp.headers["Cache-Control"] = "no-store, max-age=0"
     if request.path.startswith("/static/"):
         ext = request.path.rsplit(".", 1)[-1].lower()
-        
-
         resp.headers["Cache-Control"] = "public, max-age=3600" if ext in ("css", "js") else "public, max-age=604800"
         return resp
 
@@ -601,6 +1021,15 @@ def speed_headers(resp):
             resp.headers["Content-Length"] = str(len(resp.get_data()))
     return resp
 
+# ---- إعداد ناقص في البيئة ----
+@app.errorhandler(ConfigError)
+def missing_config(e):
+    msg = "MONGO_URI مش متحدد في متغيرات البيئة. حدده (رابط Atlas) وشغّل الموقع تاني."
+    if request.path.startswith("/api/"):
+        return jsonify({"status": "error", "message": msg}), 503
+    return (f"<html dir='rtl'><body style='background:#0b0f14;color:#fff;font-family:sans-serif;text-align:center;padding:60px'>"
+            f"<h2>إعداد ناقص</h2><p>{msg}</p></body></html>", 503)
+
 # ---- لو الداتابيز مش متاحة، رسالة واضحة بدل traceback ----
 @app.errorhandler(ServerSelectionTimeoutError)
 @app.errorhandler(PyMongoError)
@@ -613,6 +1042,10 @@ def db_unavailable(e):
 
 # تشغيل التطبيق
 if __name__ == "__main__":
+    if not MONGO_URI:
+        print("❌ MONGO_URI مش متحدد في البيئة. حطه في .env أو في متغيرات البيئة.")
+    if not ADMIN_PASSWORD:
+        print("ℹ️  ADMIN_PASSWORD مش متحدد — الدخول للوحة الإدارة مقفول لحد ما تحدده.")
     try:
         db().command("ping")
         print("✅ متصل بقاعدة البيانات:", DB_NAME)

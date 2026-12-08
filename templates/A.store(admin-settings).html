@@ -6,47 +6,211 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>الإعدادات | A Store</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-ui).css') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-setings).css') }}" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
 </head>
 <body>
-  <header class="main-header">
-    <div class="logo-box">
-      <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display='none'" />
-      <span>A STORE</span>
-    </div>
-    <nav class="nav-links">
-      <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
-      <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <div class="admin-topbar__inner">
+        <a class="admin-brand" href="{{ url_for('admin_home') }}">
+          <img class="admin-brand__logo" src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="" onerror="this.style.display='none'" />
+          <span class="admin-brand__text">
+            <strong>{{ S.store_name or 'A STORE' }}</strong>
+            <small>لوحة الإدارة</small>
+          </span>
+        </a>
+        <div class="admin-topbar__actions">
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="admin-tabs">
+      <a class="admin-tab " href="{{ url_for('admin_home') }}">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>الرئيسية</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_books') }}">
+        <svg viewBox="0 0 24 24"><path d="M4 19V6a3 3 0 0 1 3-3h12v16H7a3 3 0 0 0-3 3z"/><path d="M4 19a3 3 0 0 0 3 3h12"/></svg>
+        <span>الكتب</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_orders') }}">
+        <svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+        <span>الطلبات</span>
+      </a>
+      <a class="admin-tab is-active" href="{{ url_for('admin_settings') }}">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>الإعدادات</span>
+      </a>
     </nav>
-  </header>
 
-  <main class="admin-dashboard">
-    <div class="admin-tabs">
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
-      <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
-      <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
+    <div class="page-head">
+      <div>
+        <h1>الإعدادات</h1>
+        <p>بيانات المتجر، الشحن، طرق الدفع، وإشعارات الطلبات</p>
+      </div>
     </div>
 
-    <div class="settings-container-box">
-      <h2 class="section-title">الإعدادات وطرق الدفع</h2>
-      <form id="settingsForm" class="admin-settings-form">
-        <div class="form-group"><label>اسم المتجر</label><input type="text" id="storeName" required value="A STORE" /></div>
-        <div class="form-group"><label>سعر الشحن (جنيه)</label><input type="number" step="0.1" id="shippingCost" required value="60.0" /></div>
-        <div class="form-group"><label>شحن مجاني للطلبات فوق (0 = مفيش)</label><input type="number" step="0.1" id="freeShippingThreshold" required value="0.0" /></div>
-        <h3 class="sub-section-title">طرق الدفع المفعلة</h3>
-        <div class="payment-toggle-card"><label class="toggle-row"><span>فودافون كاش (تأكيد يدوي)</span><input type="checkbox" id="vodafoneActive" checked /></label></div>
-        <div class="form-group"><label>رقم فودافون كاش بتاعك</label><input type="text" id="vodafoneNumber" value="" /></div>
-        <div class="payment-toggle-card"><label class="toggle-row"><span>إنستا باي (تأكيد يدوي)</span><input type="checkbox" id="instapayActive" checked /></label></div>
-        <div class="form-group"><label>عنوان إنستا باي بتاعك</label><input type="text" id="instapayAddress" value="" /></div>
-        <div class="payment-toggle-card"><label class="toggle-row"><span>بطاقة بنكية</span><input type="checkbox" id="cardActive" /></label></div>
-        <div class="warning-note-box">الدفع بالبطاقة متوقف حتى إعداد مفاتيح Paymob الحقيقية.</div>
-        <button type="submit" class="save-settings-btn">حفظ</button>
-      </form>
-    </div>
-  </main>
+    <form id="settingsForm" class="settings-grid" novalidate>
+      <section class="a-card settings-section">
+        <div class="settings-section__head">
+          <span class="settings-section__icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21V12h6v9"/></svg></span>
+          <div>
+            <h2 class="settings-section__title">بيانات المتجر والشحن</h2>
+            <p class="settings-section__sub">الاسم ده بيظهر في اللوحة وفي رسائل الإشعارات</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="a-field a-field--full">
+            <label for="storeName">اسم المتجر</label>
+            <input class="a-input" type="text" id="storeName" required value="{{ s.store_name }}" />
+          </div>
+          <div class="a-field">
+            <label for="shippingCost">سعر الشحن (جنيه)</label>
+            <input class="a-input" type="number" step="0.1" id="shippingCost" required value="{{ s.shipping }}" />
+          </div>
+          <div class="a-field">
+            <label for="freeShippingThreshold">شحن مجاني للطلبات فوق (0 = مفيش)</label>
+            <input class="a-input" type="number" step="0.1" id="freeShippingThreshold" required value="{{ s.free_shipping_over }}" />
+          </div>
+        </div>
+      </section>
+
+      <section class="a-card settings-section">
+        <div class="settings-section__head">
+          <span class="settings-section__icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <div>
+            <h2 class="settings-section__title">طرق الدفع</h2>
+            <p class="settings-section__sub">الطرق المفعّلة بس هي اللي بتظهر للعميل في إتمام الطلب</p>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.pay_cod == '1' %}is-on{% endif %}">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> الدفع عند الاستلام</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="codActive" {% if s.pay_cod == '1' %}checked{% endif %} />
+            </label>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.pay_vodafone == '1' %}is-on{% endif %}">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> فودافون كاش (تأكيد يدوي)</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="vodafoneActive" {% if s.pay_vodafone == '1' %}checked{% endif %} />
+            </label>
+          </div>
+          <div class="channel-card__body">
+            <div class="a-field" style="margin:0">
+              <label for="vodafoneNumber">رقم فودافون كاش بتاعك</label>
+              <input class="a-input a-ltr" type="text" id="vodafoneNumber" value="{{ s.vodafone_number }}" placeholder="010xxxxxxxx" />
+            </div>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.pay_instapay == '1' %}is-on{% endif %}">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> إنستا باي (تأكيد يدوي)</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="instapayActive" {% if s.pay_instapay == '1' %}checked{% endif %} />
+            </label>
+          </div>
+          <div class="channel-card__body">
+            <div class="a-field" style="margin:0">
+              <label for="instapayAddress">عنوان إنستا باي بتاعك</label>
+              <input class="a-input a-ltr" type="text" id="instapayAddress" value="{{ s.instapay_address }}" placeholder="name@instapay" />
+            </div>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.pay_card == '1' %}is-on{% endif %}">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> بطاقة بنكية</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="cardActive" {% if s.pay_card == '1' %}checked{% endif %} />
+            </label>
+          </div>
+        </div>
+        <div class="hint hint--warn">الدفع بالبطاقة متوقف لحد ما مفاتيح Paymob الحقيقية تتحط في السيرفر.</div>
+      </section>
+
+      <section class="a-card settings-section">
+        <div class="settings-section__head">
+          <span class="settings-section__icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
+          <div>
+            <h2 class="settings-section__title">إشعارات الطلبات</h2>
+            <p class="settings-section__sub">أول ما حد يطلب، الرسالة توصلك على تيليجرام (أو واتساب لو فعّلته)</p>
+          </div>
+        </div>
+
+        <div class="hint">الإشعار بيتبعت في الخلفية: لو الخدمة وقعت أو اتأخرت، الطلب بيتسجل عادي ومبيتأثرش خالص.</div>
+
+        <div class="channel-card {% if s.notify_telegram == '1' %}is-on{% endif %}" id="tgCard">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> تيليجرام (بوت خاص بيك)</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="tgActive" {% if s.notify_telegram == '1' %}checked{% endif %} />
+            </label>
+          </div>
+          <div class="channel-card__body">
+            <div class="field-grid">
+              <div class="a-field">
+                <label for="tgToken">توكن البوت (Bot Token)</label>
+                <input class="a-input a-ltr" type="text" id="tgToken" value="{{ s.notify_tg_token }}" placeholder="123456:ABC-DEF…" autocomplete="off" />
+              </div>
+              <div class="a-field">
+                <label for="tgChatId">الـ Chat ID بتاعك</label>
+                <input class="a-input a-ltr" type="text" id="tgChatId" value="{{ s.notify_tg_chatid }}" placeholder="123456789" autocomplete="off" />
+              </div>
+            </div>
+            <div class="channel-card__actions">
+              <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-test="telegram">ابعت رسالة تجريبية</button>
+            </div>
+            <div class="test-result" id="tgResult"></div>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.notify_whatsapp == '1' %}is-on{% endif %}" id="waCard">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> واتساب (CallMeBot — بديل)</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="waActive" {% if s.notify_whatsapp == '1' %}checked{% endif %} />
+            </label>
+          </div>
+          <div class="channel-card__body">
+            <div class="field-grid">
+              <div class="a-field">
+                <label for="waPhone">رقم الواتساب (بكود الدولة)</label>
+                <input class="a-input a-ltr" type="text" id="waPhone" value="{{ s.notify_wa_phone }}" placeholder="2010xxxxxxxx" autocomplete="off" />
+              </div>
+              <div class="a-field">
+                <label for="waApiKey">الـ API Key من CallMeBot</label>
+                <input class="a-input a-ltr" type="text" id="waApiKey" value="{{ s.notify_wa_apikey }}" placeholder="123456" autocomplete="off" />
+              </div>
+            </div>
+            <div class="channel-card__actions">
+              <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-test="whatsapp">ابعت رسالة تجريبية</button>
+            </div>
+            <div class="test-result" id="waResult"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="save-bar">
+        <button type="submit" class="a-btn a-btn--primary">حفظ الإعدادات</button>
+        <span class="save-bar__hint" id="saveHint">الحفظ بيقرا القيم اللي اتخزنت فعلاً في قاعدة البيانات.</span>
+      </div>
+    </form>
+  </div>
   <script src="{{ url_for('static', filename='javascript/A.store(admin-settings).js') }}"></script>
 </body>
 </html>

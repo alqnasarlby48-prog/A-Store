@@ -1,92 +1,125 @@
-.settings-container-box {
-  background: #141a23;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 16px;
-  padding: 30px;
-  color: #fff;
-}
+/* ============================================================
+   صفحة الإعدادات — المتجر، الشحن، طرق الدفع، وإشعارات الطلبات
+   ============================================================ */
 
-.sub-section-title {
-  font-size: 1.15rem;
-  color: #fff;
-  margin: 25px 0 15px;
-}
+.settings-grid { display: flex; flex-direction: column; gap: 14px; }
 
-.admin-settings-form .form-group {
-  margin-bottom: 18px;
-}
+.settings-section { padding: 18px; }
 
-.admin-settings-form label {
-  display: block;
-  margin-bottom: 8px;
-  color: #cfd8dc;
-  font-size: 0.92rem;
-}
-
-.admin-settings-form input[type="text"],
-.admin-settings-form input[type="number"] {
-  width: 100%;
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 10px;
-  padding: 12px 15px;
-  color: #fff;
-  font-size: 1rem;
-  outline: none;
-  box-sizing: border-box;
-  transition: border-color 0.3s;
-}
-
-.admin-settings-form input:focus {
-  border-color: #00e5ff;
-}
-
-.payment-toggle-card {
-  background: #0d1117;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  padding: 14px 18px;
-  margin-bottom: 14px;
-}
-
-.toggle-row {
-  display: flex !important;
-  justify-content: space-between;
+.settings-section__head {
+  display: flex;
   align-items: center;
-  margin-bottom: 0 !important;
-  cursor: pointer;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
-.toggle-row input[type="checkbox"] {
-  width: 18px;
-  height: 18px;
-  accent-color: #00e5ff;
-  cursor: pointer;
-}
-
-.warning-note-box {
-  background: rgba(255, 193, 7, 0.08);
-  border: 1px dashed rgba(255, 193, 7, 0.5);
-  color: #ffd54f;
-  padding: 14px 18px;
+.settings-section__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
   border-radius: 10px;
-  font-size: 0.9rem;
-  line-height: 1.6;
-  margin: 20px 0;
+  background: rgba(0, 229, 255, 0.10);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  color: var(--a-cyan);
 }
 
-.save-settings-btn {
-  background: #00bcd4;
-  color: #000;
-  font-weight: bold;
-  border: none;
-  padding: 12px 32px;
-  border-radius: 25px;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: 0.3s;
+.settings-section__icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.settings-section__title { margin: 0; font-size: 1.02rem; font-weight: 800; color: #fff; }
+.settings-section__sub { margin: 2px 0 0; font-size: 0.8rem; color: var(--a-muted); }
+
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.field-grid .a-field--full { grid-column: 1 / -1; }
+
+.hint {
+  display: flex;
+  gap: 8px;
+  padding: 11px 13px;
+  margin-bottom: 14px;
+  border-radius: 11px;
+  font-size: 0.83rem;
+  line-height: 1.8;
+  color: #a9e6f1;
+  background: rgba(0, 229, 255, 0.05);
+  border: 1px solid rgba(0, 229, 255, 0.18);
 }
 
-.save-settings-btn:hover {
-  background: #00e5ff;
+.hint--warn { color: #ffd67d; background: rgba(255, 192, 67, 0.07); border-color: rgba(255, 192, 67, 0.3); }
+
+/* ================= كروت قنوات الإشعارات ================= */
+.channel-card {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: var(--a-panel-2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+}
+
+.channel-card.is-on { border-color: rgba(0, 229, 255, 0.35); box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.08); }
+
+.channel-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.channel-card__name { display: flex; align-items: center; gap: 9px; font-size: 0.95rem; font-weight: 800; color: #fff; }
+
+.channel-card__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #55636e;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
+}
+
+.channel-card.is-on .channel-card__dot { background: #2ee06a; box-shadow: 0 0 0 3px rgba(46, 224, 106, 0.18); }
+
+.channel-card__tag { font-size: 0.72rem; font-weight: 700; color: var(--a-muted); }
+
+.channel-card__body { margin-top: 12px; display: none; }
+.channel-card.is-on .channel-card__body { display: block; }
+
+.channel-card__actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
+.test-result {
+  display: none;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1.8;
+  word-break: break-word;
+}
+
+.test-result.is-ok { display: block; color: #8df3b0; background: rgba(46, 224, 106, 0.08); border: 1px solid rgba(46, 224, 106, 0.3); }
+.test-result.is-err { display: block; color: #ffb3b3; background: rgba(255, 95, 95, 0.08); border: 1px solid rgba(255, 95, 95, 0.3); }
+
+/* شريط الحفظ الثابت تحت */
+.save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-top: 4px;
+  background: rgba(9, 14, 19, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--a-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+
+.save-bar__hint { font-size: 0.8rem; color: var(--a-muted); }
+
+@media (max-width: 640px) {
+  .field-grid { grid-template-columns: minmax(0, 1fr); }
+  .save-bar .a-btn { flex: 1; }
 }

@@ -1,55 +1,119 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>إدارة الكتاب | A Store</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin).css') }}" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-books-form).css') }}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  </head>
-  <body>
-    <header class="main-header">
-      <div class="logo-box">
-        <img src="{{ url_for('static', filename='pic/logo.png') }}" alt="A STORE" class="logo-img" onerror="this.style.display = 'none'" />
-        <span>A STORE</span>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>إدارة الكتاب | A Store</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-ui).css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(admin-books-form).css') }}" />
+</head>
+<body>
+  <div class="admin-shell">
+    <header class="admin-topbar">
+      <div class="admin-topbar__inner">
+        <a class="admin-brand" href="{{ url_for('admin_home') }}">
+          <img class="admin-brand__logo" src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="" onerror="this.style.display='none'" />
+          <span class="admin-brand__text">
+            <strong>{{ S.store_name or 'A STORE' }}</strong>
+            <small>لوحة الإدارة</small>
+          </span>
+        </a>
+        <div class="admin-topbar__actions">
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
+          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+        </div>
       </div>
-      <nav class="nav-links">
-        <a href="{{ url_for('home') }}">الرئيسية للمتجر</a>
-        <a href="{{ url_for('admin_home') }}" class="active">الإدارة</a>
-      </nav>
     </header>
 
-    <main class="admin-dashboard">
-      <div class="admin-tabs">
-        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_home') }}'">الرئيسية</button>
-        <button type="button" class="tab-btn active" onclick="location.href='{{ url_for('admin_books') }}'">الكتب</button>
-        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_orders') }}'">الطلبات</button>
-        <button type="button" class="tab-btn" onclick="location.href='{{ url_for('admin_settings') }}'">الإعدادات</button>
-      </div>
+    <nav class="admin-tabs">
+      <a class="admin-tab " href="{{ url_for('admin_home') }}">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>الرئيسية</span>
+      </a>
+      <a class="admin-tab is-active" href="{{ url_for('admin_books') }}">
+        <svg viewBox="0 0 24 24"><path d="M4 19V6a3 3 0 0 1 3-3h12v16H7a3 3 0 0 0-3 3z"/><path d="M4 19a3 3 0 0 0 3 3h12"/></svg>
+        <span>الكتب</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_orders') }}">
+        <svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+        <span>الطلبات</span>
+      </a>
+      <a class="admin-tab " href="{{ url_for('admin_settings') }}">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+        <span>الإعدادات</span>
+      </a>
+    </nav>
 
-      <div class="form-container-box">
-        <h2 id="formTitle" class="section-title">إضافة كتاب</h2>
-        <form id="bookForm" class="admin-book-form">
-          <div class="form-group"><label>العنوان *</label><input type="text" id="bookTitle" required placeholder="مثال: اسم الكتاب" /></div>
-          <div class="form-group"><label>المدرس *</label><input type="text" id="bookTeacher" required placeholder="مثال: احمد عادل" /></div>
-          <div class="form-group"><label>الصف *</label><input type="text" id="bookGrade" required placeholder="مثال: الصف الثاني الثانوي" /></div>
-          <div class="form-group"><label>المادة *</label><input type="text" id="bookSubject" required placeholder="مثال: تاريخ" /></div>
-          <div class="form-group"><label>السعر (جنيه) *</label><input type="number" step="0.01" id="bookPrice" required placeholder="265.00" /></div>
-          <div class="form-group"><label>السعر القديم (اختياري)</label><input type="number" step="0.01" id="bookOldPrice" placeholder="مثال: 300" /></div>
-          <div class="form-group"><label>المخزون *</label><input type="number" id="bookStock" required value="10" /></div>
-          <div class="form-group"><label>الوصف</label><textarea id="bookDescription" rows="4" placeholder="تفاصيل إضافية..."></textarea></div>
-          <div class="form-group"><label for="bookImageFile">اختر صورة الغلاف من الجهاز *</label><input type="file" id="bookImageFile" accept="image/*" /></div>
-          <div class="checkbox-group"><input type="checkbox" id="bookFeatured" /><label for="bookFeatured">كتاب مميز في الرئيسية</label></div>
-          <div class="form-actions">
-            <button type="submit" class="save-btn">حفظ</button>
-            <button type="button" class="cancel-btn" onclick="location.href='{{ url_for('admin_books') }}'">إلغاء</button>
-          </div>
-        </form>
+    <div class="page-head">
+      <div>
+        <h1 id="formTitle">إضافة كتاب</h1>
+        <p>املأ بيانات الكتاب، وغلافه هيتصغّر لوحده قبل الحفظ</p>
       </div>
-    </main>
-    <script src="{{ url_for('static', filename='javascript/A.store(admin-books-form).js') }}"></script>
-  </body>
+      <div class="page-head__actions">
+        <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_books') }}">رجوع للكتب</a>
+      </div>
+    </div>
+
+    <section class="a-card form-card">
+      <form id="bookForm" class="admin-book-form" novalidate>
+        <div class="form-grid">
+          <div class="a-field a-field--full">
+            <label for="bookTitle">العنوان *</label>
+            <input class="a-input" type="text" id="bookTitle" required placeholder="مثال: كتاب التاريخ — الصف الثاني الثانوي" />
+          </div>
+          <div class="a-field">
+            <label for="bookTeacher">المدرس *</label>
+            <input class="a-input" type="text" id="bookTeacher" required placeholder="مثال: أحمد عادل" />
+          </div>
+          <div class="a-field">
+            <label for="bookGrade">الصف *</label>
+            <input class="a-input" type="text" id="bookGrade" required placeholder="مثال: الصف الثاني الثانوي" />
+          </div>
+          <div class="a-field">
+            <label for="bookSubject">المادة *</label>
+            <input class="a-input" type="text" id="bookSubject" required placeholder="مثال: تاريخ" />
+          </div>
+          <div class="a-field">
+            <label for="bookStock">المخزون *</label>
+            <input class="a-input" type="number" id="bookStock" required value="10" min="0" />
+          </div>
+          <div class="a-field">
+            <label for="bookPrice">السعر (جنيه) *</label>
+            <input class="a-input" type="number" step="0.01" id="bookPrice" required placeholder="265.00" />
+          </div>
+          <div class="a-field">
+            <label for="bookOldPrice">السعر قبل الخصم (اختياري)</label>
+            <input class="a-input" type="number" step="0.01" id="bookOldPrice" placeholder="مثال: 300" />
+          </div>
+          <div class="a-field a-field--full">
+            <label for="bookDescription">الوصف</label>
+            <textarea class="a-textarea" id="bookDescription" rows="4" placeholder="تفاصيل إضافية عن الكتاب…"></textarea>
+          </div>
+        </div>
+
+        <div class="image-preview">
+          <div class="image-preview__box" id="imgPreviewBox">A</div>
+          <div>
+            <label for="bookImageFile" style="display:block;margin-bottom:6px;font-size:.88rem;font-weight:700;color:#cfd8dc">صورة الغلاف</label>
+            <input type="file" id="bookImageFile" accept="image/*" />
+            <p>سيبها فاضية لو مش عايز تغيّر الغلاف الحالي.</p>
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input type="checkbox" id="bookFeatured" />
+          <label for="bookFeatured">كتاب مميز يظهر في الرئيسية</label>
+        </div>
+
+        <div class="form-card__foot">
+          <button type="submit" class="a-btn a-btn--primary">حفظ الكتاب</button>
+          <a class="a-btn a-btn--ghost" href="{{ url_for('admin_books') }}">إلغاء</a>
+        </div>
+      </form>
+    </section>
+  </div>
+  <script src="{{ url_for('static', filename='javascript/A.store(admin-books-form).js') }}"></script>
+</body>
 </html>

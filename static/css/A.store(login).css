@@ -1,0 +1,68 @@
+/* ============================================================
+   صفحة دخول الإدارة
+   ============================================================ */
+
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background:
+    radial-gradient(700px 420px at 50% -10%, rgba(0, 229, 255, 0.16), transparent 65%),
+    #070a0e;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 30px 26px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 60%), #101821;
+  border: 1px solid rgba(0, 229, 255, 0.25);
+  border-radius: 20px;
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.login-card__mark {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(0, 229, 255, 0.12);
+  border: 1.5px solid rgba(0, 229, 255, 0.45);
+  color: #00e5ff;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.login-card h1 { margin: 0 0 4px; font-size: 1.2rem; font-weight: 800; color: #fff; }
+.login-card p.sub { margin: 0 0 20px; font-size: 0.82rem; color: #8fa3b0; }
+
+.login-card .a-field { text-align: start; }
+
+.login-flash {
+  margin-bottom: 14px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  line-height: 1.7;
+  color: #ffb3b3;
+  background: rgba(255, 95, 95, 0.08);
+  border: 1px solid rgba(255, 95, 95, 0.32);
+  text-align: start;
+}
+
+.login-card .a-btn { width: 100%; margin-top: 6px; }
+
+.login-back {
+  display: inline-block;
+  margin-top: 16px;
+  font-size: 0.8rem;
+  color: #8fa3b0;
+  text-decoration: none;
+}
+
+.login-back:hover { color: #00e5ff; }
