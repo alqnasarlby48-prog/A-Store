@@ -1007,7 +1007,7 @@ def speed_headers(resp):
         resp.headers["Cache-Control"] = "no-store, max-age=0"
     if request.path.startswith("/static/"):
         ext = request.path.rsplit(".", 1)[-1].lower()
-        resp.headers["Cache-Control"] = "public, max-age=3600" if ext in ("css", "js") else "public, max-age=604800"
+        resp.headers["Cache-Control"] = "no-cache" if ext in ("css", "js") else "public, max-age=604800"
         return resp
 
     if (not resp.direct_passthrough and resp.status_code < 300
@@ -1020,6 +1020,8 @@ def speed_headers(resp):
             resp.headers["Vary"] = "Accept-Encoding"
             resp.headers["Content-Length"] = str(len(resp.get_data()))
     return resp
+
+
 
 # ---- إعداد ناقص في البيئة ----
 @app.errorhandler(ConfigError)
