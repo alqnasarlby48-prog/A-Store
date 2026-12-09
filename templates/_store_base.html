@@ -337,6 +337,8 @@
     </script>
     <script src="{{ url_for('static', filename='javascript/A.store(cart-store).js') }}"></script>
     <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
+    <!-- بصمة الجهاز: بتتكتب في كوكي عشان حماية التكرار تتبع الجهاز نفسه مش الـIP بس -->
+    <script src="{{ url_for('static', filename='javascript/A.store(device).js') }}"></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

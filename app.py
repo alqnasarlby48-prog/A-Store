@@ -1,4 +1,4 @@
-import os, re, secrets, time, base64, hmac, hashlib, gzip, json, threading
+import os, re, secrets, time, base64, hmac, hashlib, gzip, json, threading, ipaddress
 import urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 from functools import wraps
@@ -92,6 +92,23 @@ def ensure_indexes():
         d.orders.create_index([("status", 1), ("created_at", -1)])
         d.orders.create_index("payment_status")
         d.orders.create_index([("created_at", -1)])   # ترتيب الطلبات وإحصائيات الفترات
+        # فهارس حماية التكرار: عدد طلبات الرقم في الساعة، وعدد طلبات الـIP
+        d.orders.create_index([("phone", 1), ("created_at", -1)])
+        d.orders.create_index([("source.ip", 1), ("created_at", -1)])
+        # سجل محاولات الطلب: نافذة الساعة بتتحسب منه، وبيتشال لوحده بعد 30 يوم
+        d.checkout_attempts.create_index([("ip", 1), ("ts", -1)])
+        d.checkout_attempts.create_index([("phone", 1), ("ts", -1)])
+        d.checkout_attempts.create_index("ts", expireAfterSeconds=ATTEMPT_LOG_TTL)
+        # البلوكات: بتتشال لوحدها من الداتابيز بعد ما مدتها تخلص
+        try:
+            d.ip_bans.create_index("until", expireAfterSeconds=0)
+        except Exception:
+            pass
+        # بلوكات الأجهزة: نفس الحكاية (المفتاح d:<رقم الجهاز> أو f:<البصمة>)
+        try:
+            d.device_bans.create_index("until", expireAfterSeconds=0)
+        except Exception:
+            pass
         d.books.create_index([("created_at", -1)])
         d.books.create_index([("grade", 1), ("subject", 1), ("teacher", 1)])
         _indexes_ready = True
@@ -233,6 +250,474 @@ def limit_message(limit=None):
 def cart_qty_total(cart):
     return sum(int(num(q, 0)) for q in (cart or {}).values())
 
+# ---- حماية من تكرار الطلبات (سبام) ----
+# القواعد دي بتتنفذ على السيرفر قبل أي خصم من المخزون، ومفيش طريقة تتخطاها من المتصفح.
+# أرقام ممنوعة تماماً من عمل طلبات
+BLOCKED_PHONES = {"01000000000"}
+# طلب واحد بس لكل رقم موبايل في الساعة
+PHONE_ORDER_MAX = 1
+PHONE_ORDER_WINDOW = 3600
+# 6 طلبات كحد أقصى من نفس الـIP في الساعة (مش 3: مستخدمي الموبايل في مصر كتير منهم
+# ورا نفس IP الشبكة، والحد الصغير كان هيقفل ناس حقيقية)
+IP_ORDER_MAX = 6
+IP_ORDER_WINDOW = 3600
+# محاولات الطلب بتتسجل في الكولكشن ده، وبيتشالوا لوحدهم بعد 30 يوم
+ATTEMPT_LOG_TTL = 30 * 24 * 3600
+
+def _valid_ip(v):
+    try:
+        ipaddress.ip_address(v)
+        return True
+    except ValueError:
+        return False
+
+def _public_ip(v):
+    """IP عام (مش داخلي ولا loopback) — الداخلي معناه إننا مش قادرين نعرف IP الزائر."""
+    try:
+        a = ipaddress.ip_address(v)
+    except ValueError:
+        return False
+    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved
+                or a.is_multicast or a.is_unspecified)
+
+def _norm_ip(v):
+    """شكل واحد للـIP: ::ffff:1.2.3.4 يتحول لـ 1.2.3.4 عشان العد مايتفرقش."""
+    try:
+        a = ipaddress.ip_address(v)
+    except ValueError:
+        return v
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    return str(a)
+
+def client_ip():
+    """IP الزائر الحقيقي ورا بروكسي الاستضافة.
+
+    الترتيب: CF-Connecting-IP بتاع Cloudflare (البروكسي بيلغي اللي الزائر بيبعته)،
+    وبعده X-Forwarded-For من اليمين للشمال (اللي على اليمين هو اللي البروكسي بتاعنا
+    ضافه، فمينفعش الزائر يزوّره)، وبعده X-Real-IP، وأخيراً remote_addr.
+    """
+    cf = (request.headers.get("CF-Connecting-IP") or "").strip()
+    if _valid_ip(cf):
+        return _norm_ip(cf)
+    chain = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
+    for cand in reversed(chain[-10:]):
+        if _valid_ip(cand) and _public_ip(cand):
+            return _norm_ip(cand)
+    real = (request.headers.get("X-Real-IP") or "").strip()
+    if _valid_ip(real):
+        return _norm_ip(real)
+    if chain and _valid_ip(chain[-1]):
+        return _norm_ip(chain[-1])
+    remote = (request.remote_addr or "").strip()
+    return _norm_ip(remote) if _valid_ip(remote) else remote
+
+# ---- حماية الموقع كله من الفلود (كلاودفلير بتاعتنا جوه التطبيق) ----
+# العد في الذاكرة (dict) وبيتنضف كل شوية: مفيش أي كتابة في الداتابيز على الطلب العادي،
+# ومفيش أي قراءة كمان غير مرة كل 30 ثانية. الداتابيز بتتلمس في حالة واحدة بس:
+# لما IP يتقفل، عشان الإقفال يفضل شغال بعد أي restart ويبان لكل الـworkers.
+IP_GUARD_WINDOW = int(os.environ.get("IP_GUARD_WINDOW", "60"))   # نافذة العد بالثواني
+IP_GUARD_LIMIT = int(os.environ.get("IP_GUARD_LIMIT", "1200"))    # أقصى طلبات من نفس الـIP في النافذة
+IP_BAN_MINUTES = (10, 60, 360)   # مدة الإقفال: أول مرة / تاني مرة / بعد كده
+IP_BAN_RESET = 24 * 3600         # لو آخر إقفال كان قبل 24 ساعة، نرجع لأول مدة
+IP_BAN_SYNC = 30                 # كل قد إيه نقرا المقفولين من الداتابيز
+# صاحب المتجر لازم يقدر يوصل لصفحة الدخول دايماً، حتى لو الـIP بتاعه اتقفل
+IP_BAN_OPEN_PATHS = ("/admin/login",)
+
+_ip_hits = {}    # ip -> [وقت كل طلب جوه النافذة]
+_ip_bans = {}    # ip -> [لحد امتى مقفول, رقم الإقفال]
+_guard_lock = threading.RLock()
+_ban_sync_at = 0.0
+_guard_prune_at = 0.0
+
+def _guard_clean(now):
+    """تنضيف الذاكرة: نشيل الـIPs اللي مابقاش ليها طلبات ولا بلوكات شغالة."""
+    global _guard_prune_at
+    if now - _guard_prune_at < 5:
+        return
+    _guard_prune_at = now
+    cut = now - IP_GUARD_WINDOW
+    for ip in list(_ip_hits):
+        hits = _ip_hits[ip]
+        if not hits or hits[-1] < cut:
+            _ip_hits.pop(ip, None)
+    for ip in list(_ip_bans):
+        if _ip_bans[ip][0] <= now:
+            _ip_bans.pop(ip, None)
+
+def _bans_sync(now):
+    """قراءة المقفولين من الداتابيز مرة كل 30 ثانية — عشان البلوك يعيش بعد الـrestart."""
+    global _ban_sync_at
+    if now - _ban_sync_at < IP_BAN_SYNC:
+        return
+    _ban_sync_at = now
+    try:
+        rows = list(db().ip_bans.find({"until": {"$gt": now}}, {"until": 1, "strikes": 1}))
+    except Exception as e:
+        # لو الداتابيز وقعت، بنكمل باللي في الذاكرة ومبنقفلش المتجر
+        print("[ip-guard] ban sync failed:", type(e).__name__, e)
+        return
+    with _guard_lock:
+        for r in rows:
+            ip = r.get("_id")
+            until = float(r.get("until") or 0)
+            if not ip or until <= now:
+                continue
+            cur = _ip_bans.get(ip)
+            if not cur or until > cur[0]:
+                _ip_bans[ip] = [until, int(r.get("strikes") or 1)]
+
+def _ban_ip(ip, now, hits, reason="flood"):
+    """إقفال الـIP. المدة بتطول لو رجع تاني في نفس اليوم. بيرجع عدد الدقايق."""
+    strikes = 1
+    try:
+        doc = db().ip_bans.find_one({"_id": ip})
+        if doc:
+            last_until = float(doc.get("until") or 0)
+            if now - last_until <= IP_BAN_RESET:
+                strikes = int(doc.get("strikes") or 1) + 1
+    except Exception as e:
+        print("[ip-guard] ban read failed:", type(e).__name__, e)
+    minutes = IP_BAN_MINUTES[min(strikes, len(IP_BAN_MINUTES)) - 1]
+    until = now + minutes * 60
+    with _guard_lock:
+        _ip_bans[ip] = [until, strikes]
+        _ip_hits.pop(ip, None)
+    print(f"[ip-guard] banned ip={ip} minutes={minutes} hits={hits} strikes={strikes} reason={reason}")
+    try:
+        db().ip_bans.update_one(
+            {"_id": ip},
+            {"$set": {"until": until, "minutes": minutes, "strikes": strikes,
+                      "hits": hits, "reason": reason, "banned_at": now}},
+            upsert=True)
+    except Exception as e:
+        # لو الحفظ فشل، الإقفال بيفضل شغال في الذاكرة على الأقل
+        print("[ip-guard] ban save failed:", type(e).__name__, e)
+    return minutes
+
+def _minutes_text(n):
+    """صيغة عربية سليمة للمدة: 10 دقايق، 60 دقيقة."""
+    return f"{n} دقايق" if 3 <= n <= 10 else f"{n} دقيقة"
+
+def _banned_page(minutes, reason="ip"):
+    """صفحة قصيرة بالعربي بدل 403 جاف أو stack trace، وJSON لو الطلب من الـAPI.
+
+    reason="ip" = الحظر على الشبكة، reason="device" = الحظر على الجهاز نفسه.
+    الاتنين بجملة واحدة يفهمها العميل العادي، من غير أي تفاصيل تقنية.
+    """
+    left = _minutes_text(minutes)
+    if reason == "device":
+        msg = ("الاستخدام من الجهاز ده كان أسرع من الطبيعي، فقفلنا الوصول مؤقتاً. "
+               f"جرّب تاني بعد {left}.")
+    else:
+        msg = ("عدد الطلبات من الشبكة دي كان أكبر من الطبيعي، فقفلنا الوصول مؤقتاً. "
+               f"جرّب تاني بعد {left}.")
+    if (request.path.startswith("/api/") or request.is_json
+            or request.endpoint == "api_do_checkout"):
+        resp = jsonify({"status": "error", "message": msg})
+    else:
+        try:
+            # من غير context processors: الصفحة مستقلة ومحتاجة الداتابيز مش متاحة
+            html = app.jinja_env.get_template("blocked.html").render(
+                minutes=minutes, label=left, msg=msg)
+            resp = app.make_response(html)
+        except Exception as e:
+            print("[ip-guard] blocked page failed:", type(e).__name__, e)
+            resp = app.make_response(
+                "<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'>"
+                "<title>الموقع مقفول مؤقتاً</title>"
+                "<body style='background:#020408;color:#f8fafc;font-family:Tahoma,sans-serif;"
+                "text-align:center;padding:60px 20px'><h2>الموقع مقفول مؤقتاً</h2>"
+                f"<p>{msg}</p></body></html>")
+    resp.status_code = 429
+    resp.headers["Retry-After"] = str(int(minutes * 60))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+@app.before_request
+def ip_guard():
+    """عدّ طلبات كل IP على الموقع كله، وإقفال مؤقت لأي IP بيتفلود."""
+    if IP_GUARD_LIMIT <= 0:
+        return None
+    # صاحب المتجر (جلسة إدارة) مش بيتعدّ ومش بيتقفل أبداً
+    if session.get("admin"):
+        return None
+    ip = client_ip()
+    # IP داخلي = إحنا مش عارفين الزائر الحقيقي (بروكسي محلي مش بيبعت هيدرز)،
+    # وساعتها العد هيجمع كل الزوار على بعض — فبنسيبه بدل ما نقفل المتجر على الكل.
+    if not ip or not _public_ip(ip):
+        return None
+
+    now = time.time()
+    _bans_sync(now)
+    ban = _ip_bans.get(ip)
+    if ban and ban[0] > now:
+        if request.path.startswith(IP_BAN_OPEN_PATHS):
+            return None
+        return _banned_page(max(1, int((ban[0] - now) // 60) + 1))
+
+    cut = now - IP_GUARD_WINDOW
+    with _guard_lock:
+        _guard_clean(now)
+        hits = _ip_hits.setdefault(ip, [])
+        hits.append(now)
+        drop = 0
+        for t in hits:
+            if t >= cut:
+                break
+            drop += 1
+        if drop:
+            del hits[:drop]
+        count = len(hits)
+
+    if count > IP_GUARD_LIMIT:
+        minutes = _ban_ip(ip, now, count)
+        if request.path.startswith(IP_BAN_OPEN_PATHS):
+            return None
+        return _banned_page(minutes)
+    return None
+
+# ---- حماية الجهاز: الحظر يتبع المتصفح نفسه، مش الشبكة بس ----
+# الحظر بالـIP لوحده بيتفلت منه اللي بيقفل الواي فاي ويفتح الداتا (IP جديد).
+# عشان كده بنحظر الجهاز نفسه كمان، بهويتين:
+#   1. كوكي طويلة العمر (سنتين) فيها رقم عشوائي = هوية المتصفح.
+#   2. كوكي تانية بيكتبها سكريبت صغير في المتصفح: بصمة متجمعة من نوع المتصفح
+#      والنظام والشاشة واللغة والتوقيت والكانفس وكارت الشاشة، متحسبة hash واحد.
+#      لو الزائر مسح الكوكيز، البصمة بترجع تتحسب من نفس الجهاز فبنسقطه بيها.
+# العد في الذاكرة زي حماية الـIP بالظبط، والداتابيز بتتلمس وقت الحظر بس.
+DEVICE_COOKIE = "astore_did"        # هوية المتصفح
+DEVICE_FP_COOKIE = "astore_fp"      # البصمة
+DEVICE_COOKIE_DAYS = 730            # سنتين
+DEVICE_GUARD_WINDOW = int(os.environ.get("DEVICE_GUARD_WINDOW", str(IP_GUARD_WINDOW)))
+DEVICE_GUARD_LIMIT = int(os.environ.get("DEVICE_GUARD_LIMIT", "90"))   # صفحات/API من نفس الجهاز في النافذة
+DEVICE_FP_BAN = os.environ.get("DEVICE_FP_BAN", "1") == "1"             # الحظر بالبصمة لو الكوكي اتمسحت
+DEVICE_FP_BAN_MAX = 10              # حظر البصمة لوحدها مبيعديش 10 دقايق (احتياطي)
+DEVICE_BAN_MINUTES = IP_BAN_MINUTES  # نفس تدرج مدة الإقفال: 10 / 60 / 360
+DEVICE_BAN_RESET = IP_BAN_RESET
+DEVICE_BAN_SYNC = IP_BAN_SYNC
+
+_dev_hits = {}   # رقم الجهاز -> [وقت كل طلب جوه النافذة]
+_dev_bans = {}   # "d:<رقم الجهاز>" أو "f:<البصمة>" -> [لحد امتى, رقم الإقفال]
+_dev_sync_at = 0.0
+_dev_prune_at = 0.0
+
+def _cookie_value(name, min_len, max_len):
+    """قيمة كوكي سليمة (هيكس بالحروف الصغيرة وطول في المدى)، أو نص فاضي."""
+    v = (request.cookies.get(name) or "").strip().lower()
+    if min_len <= len(v) <= max_len and re.fullmatch(r"[0-9a-f]+", v):
+        return v
+    return ""
+
+def _device_counted():
+    """الملفات الثابتة وأغلفة الكتب مش بتتعد على الجهاز: صفحة واحدة = طلب أو اتنين.
+
+    ده اللي بيخلي حد الجهاز دقيق: العميل اللي بيفتح صفحة بيحصله طلب للصفحة وطلب
+    للـAPI، واللي بيعمل ريفريش في لوب بيحصله عشرات. الفلود على الصور والملفات
+    الثابتة بتمسكه حماية الـIP اللي بتعد كل حاجة، فمفيش ثغرة.
+    """
+    p = request.path or "/"
+    return not (p.startswith("/static/") or p.startswith("/img/"))
+
+def _device_clean(now):
+    global _dev_prune_at
+    if now - _dev_prune_at < 5:
+        return
+    _dev_prune_at = now
+    cut = now - DEVICE_GUARD_WINDOW
+    for did in list(_dev_hits):
+        hits = _dev_hits[did]
+        if not hits or hits[-1] < cut:
+            _dev_hits.pop(did, None)
+    for k in list(_dev_bans):
+        if _dev_bans[k][0] <= now:
+            _dev_bans.pop(k, None)
+
+def _device_sync(now):
+    """قراءة الأجهزة المقفولة من الداتابيز كل 30 ثانية — عشان الإقفال يعيش بعد الـrestart."""
+    global _dev_sync_at
+    if now - _dev_sync_at < DEVICE_BAN_SYNC:
+        return
+    _dev_sync_at = now
+    try:
+        rows = list(db().device_bans.find({"until": {"$gt": now}}, {"until": 1, "strikes": 1}))
+    except Exception as e:
+        print("[device-guard] ban sync failed:", type(e).__name__, e)
+        return
+    with _guard_lock:
+        for r in rows:
+            key = r.get("_id")
+            until = float(r.get("until") or 0)
+            if not key or until <= now:
+                continue
+            cur = _dev_bans.get(key)
+            if not cur or until > cur[0]:
+                _dev_bans[key] = [until, int(r.get("strikes") or 1)]
+
+def _ban_device(key, now, hits, reason, cap=None, extra=None):
+    """إقفال جهاز (أو بصمة). المدة بتطول لو رجع تاني في نفس اليوم. بيرجع عدد الدقايق."""
+    strikes = 1
+    try:
+        doc = db().device_bans.find_one({"_id": key})
+        if doc:
+            last_until = float(doc.get("until") or 0)
+            if now - last_until <= DEVICE_BAN_RESET:
+                strikes = int(doc.get("strikes") or 1) + 1
+    except Exception as e:
+        print("[device-guard] ban read failed:", type(e).__name__, e)
+    minutes = DEVICE_BAN_MINUTES[min(strikes, len(DEVICE_BAN_MINUTES)) - 1]
+    if cap:
+        minutes = min(minutes, cap)
+    until = now + minutes * 60
+    with _guard_lock:
+        _dev_bans[key] = [until, strikes]
+        if key.startswith("d:"):
+            _dev_hits.pop(key[2:], None)
+    print(f"[device-guard] banned key={key} minutes={minutes} hits={hits} strikes={strikes} reason={reason}")
+    doc = {"until": until, "minutes": minutes, "strikes": strikes, "hits": hits,
+           "reason": reason, "banned_at": now}
+    if extra:
+        doc.update(extra)
+    try:
+        db().device_bans.update_one({"_id": key}, {"$set": doc}, upsert=True)
+    except Exception as e:
+        # لو الحفظ فشل، الإقفال بيفضل شغال في الذاكرة على الأقل
+        print("[device-guard] ban save failed:", type(e).__name__, e)
+    return minutes
+
+def _ban_left(until, now):
+    return max(1, int((until - now) // 60) + 1)
+
+@app.before_request
+def device_guard():
+    """حظر الجهاز نفسه: نفس المتصفح بيفضل مقفول حتى لو غيّر الشبكة والـIP."""
+    if DEVICE_GUARD_LIMIT <= 0 and not DEVICE_FP_BAN:
+        return None
+    # صاحب المتجر (جلسة إدارة) مش بيتعدّ ومش بيتقفل أبداً — زي حماية الـIP
+    if session.get("admin"):
+        return None
+
+    now = time.time()
+    did = _cookie_value(DEVICE_COOKIE, 32, 32)
+    if not did:
+        # أول زيارة: رقم جديد، وبيتحفظ في كوكي سنتين بعد ما الرد يخرج
+        did = secrets.token_hex(16)
+        g.device_new = did
+    g.device_id = did
+    fp = _cookie_value(DEVICE_FP_COOKIE, 16, 64)
+    g.device_fp = fp
+    open_path = request.path.startswith(IP_BAN_OPEN_PATHS)
+
+    _device_sync(now)
+
+    # 1) الجهاز نفسه مقفول
+    ban = _dev_bans.get("d:" + did)
+    if ban and ban[0] > now and not open_path:
+        return _banned_page(_ban_left(ban[0], now), reason="device")
+    # 2) نفس البصمة على كوكي جديدة (الزائر مسح الكوكيز أو فتح وضع التخفي)
+    if fp and DEVICE_FP_BAN:
+        fban = _dev_bans.get("f:" + fp)
+        if fban and fban[0] > now and not open_path:
+            return _banned_page(_ban_left(fban[0], now), reason="device")
+
+    if DEVICE_GUARD_LIMIT <= 0 or open_path or not _device_counted():
+        return None
+
+    cut = now - DEVICE_GUARD_WINDOW
+    with _guard_lock:
+        _device_clean(now)
+        hits = _dev_hits.setdefault(did, [])
+        hits.append(now)
+        drop = 0
+        for t in hits:
+            if t >= cut:
+                break
+            drop += 1
+        if drop:
+            del hits[:drop]
+        count = len(hits)
+
+    if count > DEVICE_GUARD_LIMIT:
+        extra = {"device": did, "fp": fp, "ip": client_ip(),
+                 "ua": (request.headers.get("User-Agent") or "")[:200]}
+        minutes = _ban_device("d:" + did, now, count, "flood", extra=extra)
+        if fp:
+            # نفس البصمة بتتقفل كمان، عشان مسح الكوكيز مايرجّعش نفس الجهاز
+            _ban_device("f:" + fp, now, count, "same-device", cap=DEVICE_FP_BAN_MAX,
+                        extra={"device": did, "ip": extra["ip"], "ua": extra["ua"]})
+        return _banned_page(minutes, reason="device")
+    return None
+
+@app.after_request
+def set_device_cookie(resp):
+    """كوكي الجهاز: سنة كاملة من غير ما تتغير، HttpOnly، SameSite=Lax."""
+    did = getattr(g, "device_new", "")
+    if not did:
+        return resp
+    try:
+        resp.set_cookie(DEVICE_COOKIE, did, max_age=DEVICE_COOKIE_DAYS * 86400, path="/",
+                        httponly=True, samesite="Lax",
+                        secure=bool(app.config.get("SESSION_COOKIE_SECURE")))
+    except Exception as e:
+        print("[device-guard] cookie failed:", type(e).__name__, e)
+    return resp
+
+def _minutes_left(ts, window):
+    try:
+        left = (float(ts) + window) - time.time()
+    except (TypeError, ValueError):
+        return 0
+    return max(1, int(left // 60) + 1)
+
+# أرقام واضحة إنها مش حقيقية: نفس الرقم مكرر، أو أرقام متتالية طالعة/نازلة.
+# بنرفضها من الأول، وفي نفس الوقت بنقول للعميل السبب عشان لو غلط في رقمه يصلحه.
+FAKE_PHONE_REPEAT_MSG = ("الرقم ده كله نفس الرقم مكرر، فشكله مش رقم موبايل حقيقي. "
+                          "اكتب رقمك الحقيقي عشان نقدر نتواصل معاك.")
+FAKE_PHONE_RUN_MSG = ("الرقم ده أرقامه متتالية ورا بعض، فشكله مش رقم موبايل حقيقي. "
+                      "اكتب رقمك الحقيقي عشان نقدر نتواصل معاك.")
+
+def fake_phone_reason(phone):
+    """رسالة الرفض لو الرقم شكله غير حقيقي، أو نص فاضي لو شكله عادي."""
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) != 11:
+        return ""
+    body = digits[2:]              # بعد مقدمة 01
+    if len(set(body)) == 1:
+        return FAKE_PHONE_REPEAT_MSG
+    steps = {(int(b) - int(a)) % 10 for a, b in zip(body, body[1:])}
+    if steps == {1} or steps == {9}:   # 1 = طالع، 9 = نازل (بعد اللف حول 0)
+        return FAKE_PHONE_RUN_MSG
+    return ""
+
+def checkout_guard(phone, ip):
+    """حدود التكرار من سجل المحاولات. بيرجع (كود HTTP، رسالة) لو الطلب مرفوض، أو (None، "")."""
+    now = time.time()
+    try:
+        phone_flt = {"phone": phone, "outcome": "ok",
+                     "ts": {"$gte": now - PHONE_ORDER_WINDOW}}
+        if db().checkout_attempts.count_documents(phone_flt) >= PHONE_ORDER_MAX:
+            last = db().checkout_attempts.find_one(phone_flt, sort=[("ts", -1)])
+            mins = _minutes_left((last or {}).get("ts", now), PHONE_ORDER_WINDOW)
+            print(f"[checkout-blocked] reason=phone_limit phone={phone} ip={ip}")
+            return 429, ("الرقم ده اتعمل بيه طلب خلال آخر ساعة. "
+                         "مسموح طلب واحد كل ساعة لكل رقم موبايل، "
+                         f"جرب تاني بعد {mins} دقيقة.")
+
+        # حد الـIP بيتنفذ بس لما نعرف IP الزائر الحقيقي (IP عام).
+        # لو السيرفر شغال ورا بروكسي محلي مش بيبعت الهيدرز، كل الزوار هيبانوا بنفس
+        # الـIP الداخلي — وساعتها تطبيق الحد ده هيقفل المتجر على الكل، فبنسيبه.
+        if ip and _public_ip(ip):
+            cnt = db().checkout_attempts.count_documents(
+                {"ip": ip, "outcome": "ok", "ts": {"$gte": now - IP_ORDER_WINDOW}})
+            if cnt >= IP_ORDER_MAX:
+                print(f"[checkout-blocked] reason=ip_limit ip={ip} phone={phone} count={cnt}")
+                return 429, ("في عدد طلبات كبير من الشبكة دي دلوقتي "
+                             f"(الحد {IP_ORDER_MAX} طلبات في الساعة). "
+                             "جرب تاني بعد شوية.")
+    except PyMongoError:
+        # لو الداتابيز وقعت، الطلب نفسه هيفشل بعد شوية برسالته، مش هنقفل المتجر.
+        print(f"[checkout-guard] db error phone={phone} ip={ip}")
+    return None, ""
+
 # ---- الأمان (CSRF) ----
 def generate_csrf_token():
     if "csrf" not in session:
@@ -250,6 +735,38 @@ def check_csrf():
 
         if not hmac.compare_digest(token or "", session.get("csrf", "x")):
             abort(400, "طلب غير صالح (CSRF)")
+
+@app.after_request
+def log_checkout_attempt(resp):
+    """كل محاولة طلب بتتسجل في Mongo بالـIP والوقت والنتيجة.
+
+    السجل ده هو مصدر نافذة الساعة (طلب واحد لكل رقم، و6 لكل IP)، وبيتشال لوحده
+    بعد 30 يوم، وعمره ما بيوقف الطلب لو الكتابة فيه فشلت.
+    """
+    if request.method != "POST" or request.endpoint != "api_do_checkout":
+        return resp
+    try:
+        phone = getattr(g, "checkout_phone", "") or ""
+        ip = getattr(g, "checkout_ip", "") or ""
+        if not phone and not ip:
+            return resp
+        body = resp.get_json(silent=True) or {}
+        ok = resp.status_code == 200 and body.get("status") == "success"
+        db().checkout_attempts.insert_one({
+            "ts": time.time(),
+            "phone": phone,
+            "ip": ip,
+            "outcome": "ok" if ok else "blocked",
+            "status": resp.status_code,
+            "reason": "" if ok else str(body.get("message") or "")[:200],
+            "code": str(body.get("url") or "").rsplit("/", 1)[-1] if ok else "",
+            "user_agent": (request.headers.get("User-Agent") or "")[:200],
+            # رقم الجهاز (كوكي الحماية) — للعرض في الداتابيز بس، مفيش أي قاعدة بتعتمد عليه هنا
+            "device": getattr(g, "device_id", ""),
+        })
+    except Exception as e:
+        print("[checkout-attempt] log failed:", type(e).__name__, e)
+    return resp
 
 def admin_required(f):
     @wraps(f)
@@ -669,6 +1186,8 @@ def api_checkout_data():
 @app.route("/checkout", methods=["POST"])
 def api_do_checkout():
     data = request.get_json(silent=True) or {}
+    ip = client_ip()
+    g.checkout_ip = ip
 
     name = (data.get("name") or "").strip()
     phone = (data.get("phone") or "").strip()
@@ -677,11 +1196,28 @@ def api_do_checkout():
     notes = (data.get("notes") or "").strip()
     method = (data.get("payment_method") or "").strip()
     ref = (data.get("payment_ref") or "").strip()
+    g.checkout_phone = phone
 
     if not name or not phone or not governorate or not address:
         return jsonify({"status": "error", "message": "لازم تكمل الاسم والموبايل والمحافظة والعنوان"}), 400
     if not re.fullmatch(r"01[0-9]{9}", phone):
         return jsonify({"status": "error", "message": "رقم الموبايل غلط، لازم يبدأ بـ 01 ويكون 11 رقم"}), 400
+
+    # أرقام ممنوعة بالاسم (زي رقم التجارب اللي اتكرر)
+    if phone in BLOCKED_PHONES:
+        print(f"[checkout-blocked] reason=blocked_phone phone={phone} ip={ip}")
+        return jsonify({"status": "error", "message": "الرقم ده مش مسموح بيه في الطلبات. اكتب رقم موبايل تاني."}), 403
+
+    # أرقام شكلها غير حقيقي: نفس الرقم مكرر أو أرقام متتالية
+    fake_msg = fake_phone_reason(phone)
+    if fake_msg:
+        print(f"[checkout-blocked] reason=fake_phone phone={phone} ip={ip}")
+        return jsonify({"status": "error", "message": fake_msg}), 400
+
+    # منع تكرار الطلبات: طلب واحد لكل رقم في الساعة / 3 طلبات لكل IP في الساعة
+    guard_code, guard_msg = checkout_guard(phone, ip)
+    if guard_code:
+        return jsonify({"status": "error", "message": guard_msg}), guard_code
 
     if method not in PAY_LABELS:
         return jsonify({"status": "error", "message": "اختار طريقة دفع صحيحة"}), 400
@@ -736,6 +1272,7 @@ def api_do_checkout():
         "source": {
             "channel": "website",
             "page": "/checkout",
+            "ip": ip,
             "referrer": (request.headers.get("Referer") or "")[:300],
             "user_agent": (request.headers.get("User-Agent") or "")[:200],
         },

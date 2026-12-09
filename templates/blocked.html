@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&amp;display=swap"
+      rel="stylesheet"
+    />
+    <title>الموقع مقفول مؤقتاً | A STORE</title>
+    <!-- الصفحة دي مستقلة تماماً: كل الستايل جواها، ومفيش صور ولا ملفات من الموقع
+         (لأن الزائر المقفول مش هيقدر يجيبها) -->
+    <style>
+      :root {
+        --bg: #020408;
+        --card: #070b14;
+        --line: rgba(255, 255, 255, 0.08);
+        --cyan: #00b4d8;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 18px;
+        background: radial-gradient(circle at 50% 0%, rgba(0, 180, 216, 0.14), transparent 60%), var(--bg);
+        color: var(--text);
+        font-family: "Cairo", "Tahoma", "Segoe UI", sans-serif;
+        line-height: 1.9;
+      }
+      .box {
+        width: 100%;
+        max-width: 480px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 34px 24px 28px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        margin: 0 0 22px;
+        color: var(--text);
+      }
+      .brand span {
+        color: var(--cyan);
+      }
+      .icon {
+        width: 74px;
+        height: 74px;
+        margin: 0 auto 18px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 180, 216, 0.1);
+        border: 1px solid rgba(0, 180, 216, 0.35);
+      }
+      .icon svg {
+        width: 38px;
+        height: 38px;
+        stroke: var(--cyan);
+        fill: none;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      h1 {
+        font-size: 22px;
+        font-weight: 800;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        font-size: 15px;
+      }
+      .timer {
+        display: inline-block;
+        margin: 4px 0 18px;
+        padding: 8px 20px;
+        border-radius: 999px;
+        background: rgba(0, 180, 216, 0.12);
+        border: 1px solid rgba(0, 180, 216, 0.3);
+        color: var(--cyan);
+        font-size: 17px;
+        font-weight: 700;
+      }
+      .retry {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 12px 30px;
+        border-radius: 12px;
+        background: var(--cyan);
+        color: #020408;
+        font-size: 16px;
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .small {
+        margin: 20px 0 0;
+        font-size: 13px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <p class="brand">A <span>STORE</span></p>
+      <div class="icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7.5V12l3 2"></path>
+        </svg>
+      </div>
+      <h1>الموقع مقفول مؤقتاً</h1>
+      <p>{{ msg }}</p>
+      <div class="timer">{{ label }}</div>
+      <p class="small">
+        لو انت عميل عندنا ومش عامل حاجة غلط، آسفين على الإزعاج، والإقفال بيرفع لوحده
+        وبعدها الموقع بيرجع عادي.
+      </p>
+      <a class="retry" href="{{ request.path }}">جرّب تاني</a>
+    </div>
+  </body>
+</html>

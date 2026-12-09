@@ -47,7 +47,11 @@
   function showErr(m, el) {
     if (okEl) okEl.hidden = true;
     if (errEl) { errEl.textContent = m; errEl.hidden = false; }
-    if (el && el.focus) el.focus({ preventScroll: true });
+    if (el && el.focus) { el.focus({ preventScroll: true }); return; }
+    // رفض من السيرفر (زي حد الطلبات): ننزّل الرسالة في وش العميل، لأنها في آخر النافذة
+    if (errEl && errEl.scrollIntoView) {
+      try { errEl.scrollIntoView({ block: "center" }); } catch (e) {}
+    }
   }
   function fillSnapshot(c) {
     var qty = c.items.reduce(function (a, i) { return a + Number(i.qty); }, 0);
