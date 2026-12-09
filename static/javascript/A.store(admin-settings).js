@@ -23,7 +23,8 @@
       ["tgToken", "notify_tg_token"],
       ["tgChatId", "notify_tg_chatid"],
       ["waPhone", "notify_wa_phone"],
-      ["waApiKey", "notify_wa_apikey"]
+      ["waApiKey", "notify_wa_apikey"],
+      ["ntfyTopic", "notify_ntfy_topic"]
     ];
     var TOGGLES = [
       ["codActive", "pay_cod"],
@@ -31,7 +32,8 @@
       ["instapayActive", "pay_instapay"],
       ["cardActive", "pay_card"],
       ["tgActive", "notify_telegram"],
-      ["waActive", "notify_whatsapp"]
+      ["waActive", "notify_whatsapp"],
+      ["ntfyActive", "notify_ntfy"]
     ];
 
     // بنملا الفورم من القيم المحفوظة اللي جاية من السيرفر
@@ -77,6 +79,17 @@
     });
     syncCards();
 
+    // الضغط على عنوان الكارت نفسه بيفتح/يقفل الكارت (مش المفتاح بس)
+    document.querySelectorAll(".channel-card__head").forEach(function (head) {
+      head.addEventListener("click", function (e) {
+        if (e.target.closest("input, label, a, button")) return;
+        var box = head.querySelector("input[type=checkbox]");
+        if (!box) return;
+        box.checked = !box.checked;
+        box.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    });
+
     // بنقرا الإعدادات المحفوظة من الـ API بعد التحميل، عشان لو الصفحة جاية
     // من كاش المتصفح تتعرض القيم الحقيقية مش نسخة قديمة.
     function loadSettings() {
@@ -115,11 +128,12 @@
       });
     });
 
-    // زرار «رسالة تجريبية» لكل قناة
+    // زرار «رسالة تجريبية» لكل قناة (تيليجرام / واتساب / ntfy)
     document.querySelectorAll("[data-test]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var ch = btn.getAttribute("data-test");
-        var out = $(ch === "telegram" ? "tgResult" : "waResult");
+        var outId = ch === "telegram" ? "tgResult" : (ch === "ntfy" ? "ntfyResult" : "waResult");
+        var out = $(outId);
         btn.disabled = true;
         if (out) { out.className = "test-result"; out.textContent = "بيتبعت…"; }
 
@@ -135,7 +149,13 @@
         }).then(function (res) {
           var item = ((res.data.results || []).filter(function (r) { return r.channel === ch; })[0]) || {};
           if (item.ok) {
-            if (out) { out.className = "test-result is-ok"; out.textContent = "تم الإرسال ✅ بص على تيليجرام/واتساب، المفروض الرسالة وصلت."; }
+            if (out) {
+              out.className = "test-result is-ok";
+              // تيليجرام وواتساب بنفس الرسالة القديمة زي ما هي، وntfy ليه رسالته
+              out.textContent = ch === "ntfy"
+                ? "تم الإرسال، المفروض الرسالة وصلت على تطبيق ntfy على الموبايل."
+                : "تم الإرسال ✅ بص على تيليجرام/واتساب، المفروض الرسالة وصلت.";
+            }
           } else {
             if (out) {
               out.className = "test-result is-err";
