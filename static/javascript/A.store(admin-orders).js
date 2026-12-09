@@ -181,6 +181,169 @@
       });
   }
 
+  /* ---------- حذف كل الطلبات ---------- */
+  var DELETE_WORD = "حذف";
+  var allBusy = false;
+  var allSummaryFresh = true;
+
+  /* المطلوب للمخزون: كام نسخة هترجع وكام كتاب، ومن غير الطلبات اللي مخزونها رجع خلاص */
+  function stockStats(list) {
+    var copies = 0, books = {}, already = 0;
+    list.forEach(function (o) {
+      var items = o.items || [];
+      if (!items.length) return;
+      if (o.stock_restored) { already++; return; }
+      items.forEach(function (it) {
+        var q = Number(it.qty || 0);
+        if (!it.book_id || q <= 0) return;
+        copies += q;
+        books[it.book_id] = 1;
+      });
+    });
+    return { copies: copies, books: Object.keys(books).length, already: already };
+  }
+
+  function syncAllConfirm() {
+    var typed = ($("delAllConfirmInput").value || "").replace(/\s+/g, " ").trim();
+    var ok = typed === DELETE_WORD && state.all.length > 0 && !allBusy;
+    $("delAllConfirm").disabled = !ok;
+    $("delAllConfirmInput").classList.toggle("is-bad", !!typed && typed !== DELETE_WORD);
+  }
+
+  function paintAllSummary() {
+    var list = state.all;
+    var n = list.length;
+    var total = list.reduce(function (t, o) { return t + Number(o.total || 0); }, 0);
+    var st = stockStats(list);
+    var restore = $("delAllRestore").checked;
+    var html;
+
+    if (!n) {
+      html = "<strong>مفيش طلبات في المتجر دلوقتي.</strong><br />" +
+        '<span class="a-muted">اعمل تحديث للصفحة لو متأكد إن في طلبات.</span>';
+    } else {
+      html = "هيتمسح <strong>" + fmt(n) + "</strong> طلب بإجمالي <strong>" + money(total) + "</strong>.<br />";
+      if (restore) {
+        if (st.copies) {
+          html += "هيرجع للمخزون <strong>" + fmt(st.copies) + "</strong> نسخة على <strong>" +
+            fmt(st.books) + "</strong> كتاب.";
+          if (st.already) {
+            html += '<br /><span class="a-muted">' + fmt(st.already) +
+              " طلب مخزونه رجع قبل كده (ملغي)، فمش هيتحسب تاني.</span>";
+          }
+        } else {
+          html += '<span class="a-muted">مفيش نسخ هترجع للمخزون من الطلبات دي.</span>';
+        }
+      } else {
+        html += '<span class="a-muted">المخزون هيفضل زي ما هو، الكتب اللي اتخصمت من الطلبات دي مش هترجع.</span>';
+      }
+    }
+
+    if (!allSummaryFresh) {
+      html += '<br /><span class="del-warn">مش قادر أجيب أحدث عدد من السيرفر، الأرقام دي من آخر تحميل للصفحة.</span>';
+    }
+
+    $("delAllSummary").innerHTML = html;
+    syncAllConfirm();
+  }
+
+  function openDeleteAll() {
+    $("deleteAllModal").hidden = false;
+    $("delAllConfirmInput").value = "";
+    $("delAllConfirmInput").classList.remove("is-bad");
+    $("delAllConfirm").disabled = true;
+    $("delAllConfirm").textContent = "أيوة، احذف كل الطلبات";
+    $("delAllCancel").disabled = false;
+    $("delAllRestore").checked = true;
+    allBusy = false;
+    allSummaryFresh = true;
+    $("delAllSummary").innerHTML = '<span class="a-muted">بيتم حساب الطلبات…</span>';
+    $("delAllCancel").focus();
+
+    /* العدد بيجي من السيرفر لحظة الفتح، مش من آخر تحميل للصفحة */
+    fetch("/api/admin/orders", { cache: "no-store", headers: { "Accept": "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (list) {
+        if ($("deleteAllModal").hidden) return;
+        state.all = list;
+        render();
+        allSummaryFresh = true;
+        paintAllSummary();
+      })
+      .catch(function () {
+        if ($("deleteAllModal").hidden) return;
+        allSummaryFresh = false;
+        paintAllSummary();
+      });
+  }
+
+  function closeDeleteAll() {
+    if (allBusy) return;
+    $("deleteAllModal").hidden = true;
+  }
+
+  function confirmDeleteAll() {
+    if (allBusy) return;
+    var typed = ($("delAllConfirmInput").value || "").replace(/\s+/g, " ").trim();
+    if (typed !== DELETE_WORD) {
+      toast("اكتب كلمة «حذف» في خانة التأكيد الأول", true);
+      $("delAllConfirmInput").focus();
+      return;
+    }
+
+    var restore = $("delAllRestore").checked;
+    var btn = $("delAllConfirm");
+    var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
+
+    allBusy = true;
+    btn.disabled = true;
+    btn.textContent = "بيتم الحذف…";
+    $("delAllCancel").disabled = true;
+
+    fetch("/admin/orders/delete-all", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRFToken": token, "Accept": "application/json" },
+      body: JSON.stringify({ confirm: typed, restore_stock: restore })
+    }).then(function (r) {
+      /* لو الجلسة خلصت، السيرفر بيرجّع صفحة الدخول بدل JSON */
+      var ct = r.headers.get("Content-Type") || "";
+      if (r.redirected || ct.indexOf("application/json") === -1) {
+        throw new Error("الجلسة خلصت، اعمل ريفريش للصفحة وسجّل دخول تاني");
+      }
+      return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+    })
+      .then(function (res) {
+        if (!res.ok || res.data.status !== "success") {
+          throw new Error((res.data && res.data.message) || "فشل حذف الطلبات");
+        }
+        var d = res.data;
+        var msg = d.deleted ? ("تم حذف " + fmt(d.deleted) + " طلب") : "مفيش طلبات اتحذفت";
+        if (d.deleted && restore && d.copies) msg += " و" + fmt(d.copies) + " نسخة رجعت للمخزون";
+        if (d.remaining) msg += " · فاضل " + fmt(d.remaining) + " طلب";
+
+        allBusy = false;
+        $("delAllCancel").disabled = false;
+        btn.textContent = "أيوة، احذف كل الطلبات";
+        $("deleteAllModal").hidden = true;
+        toast(msg);
+
+        if (d.remaining) {
+          /* طلب جديد وصل أثناء الحذف: بنعرضه بدل ما نقول تم حذف كل حاجة */
+          loadFromServer().catch(function () { toast("مش قادر أحدّث الطلبات", true); });
+        } else {
+          state.all = [];
+          render();
+        }
+      })
+      .catch(function (err) {
+        allBusy = false;
+        $("delAllCancel").disabled = false;
+        btn.textContent = "أيوة، احذف كل الطلبات";
+        syncAllConfirm();
+        toast(err.message || "مش قادر أحذف الطلبات", true);
+      });
+  }
+
   /* ---------- التحميل ---------- */
   function loadFromServer() {
     return fetch("/api/admin/orders", { cache: "no-store", headers: { "Accept": "application/json" } })
@@ -232,7 +395,25 @@
     $("delCancel").addEventListener("click", closeDelete);
     $("delConfirm").addEventListener("click", confirmDelete);
     $("deleteModal").addEventListener("click", function (e) { if (e.target === this) closeDelete(); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("deleteModal").hidden) closeDelete(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (!$("deleteModal").hidden) closeDelete();
+      else if (!$("deleteAllModal").hidden) closeDeleteAll();
+    });
+
+    /* حذف كل الطلبات */
+    $("deleteAllOrders").addEventListener("click", openDeleteAll);
+    $("delAllCancel").addEventListener("click", closeDeleteAll);
+    $("delAllConfirm").addEventListener("click", confirmDeleteAll);
+    $("delAllRestore").addEventListener("change", paintAllSummary);
+    $("delAllConfirmInput").addEventListener("input", syncAllConfirm);
+    $("delAllConfirmInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !$("delAllConfirm").disabled) {
+        e.preventDefault();
+        confirmDeleteAll();
+      }
+    });
+    $("deleteAllModal").addEventListener("click", function (e) { if (e.target === this) closeDeleteAll(); });
 
     $("refreshOrders").addEventListener("click", function () {
       var b = this;

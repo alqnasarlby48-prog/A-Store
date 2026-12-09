@@ -1952,6 +1952,105 @@ def api_delete_order(code):
     cache_clear("books")
     return jsonify({"status": "success", "code": code, "stock_restored": restored})
 
+# ---- حذف كل الطلبات (بكلمة تأكيد) ----
+# الحذف ده بيمسح كل الطلبات اللي في المتجر مرة واحدة، فمش بيتنفذ غير لو
+# الأدمن كتب الكلمة دي بالحرف. التحقق هنا في السيرفر نفسه، مش في الجافاسكريبت بس.
+DELETE_ALL_CONFIRM_WORD = "حذف"
+
+@app.route("/admin/orders/delete-all", methods=["POST"])
+@admin_required
+def api_delete_all_orders():
+    """حذف كل الطلبات، مع اختيار إن الكتب اللي الطلبات دي خدتها ترجع للمخزون.
+
+    بيرجع: عدد الطلبات اللي اتحذفت، واللي فاضل، وعدد النسخ اللي رجعت للمخزون.
+    """
+    data = request.get_json(silent=True) or {}
+    typed = re.sub(r"\s+", " ", str(data.get("confirm") or "")).strip()
+    if typed != DELETE_ALL_CONFIRM_WORD:
+        return jsonify({
+            "status": "error",
+            "message": f"مش هينفع أحذف من غير ما تكتب كلمة «{DELETE_ALL_CONFIRM_WORD}» في خانة التأكيد.",
+        }), 400
+
+    restore = bool(data.get("restore_stock"))
+    d = db()
+
+    # بنقرا الطلبات الأول (الكود والكتب بس) عشان نعرف نرجّع المخزون بالظبط،
+    # وبعد كده بنمسح نفس الطلبات اللي قريناها — لو طلب جديد وصل في النص بيفضل
+    # زي ما هو بدل ما يتمسح من غير ما مخزونه يرجع.
+    try:
+        orders = list(d.orders.find({}, {"code": 1, "items": 1, "stock_restored": 1}))
+    except PyMongoError:
+        return jsonify({"status": "error", "message": "مش قادر أقرا الطلبات دلوقتي، جرب تاني."}), 503
+
+    codes = [o.get("code") for o in orders if o.get("code")]
+
+    copies = 0          # النسخ اللي رجعت للمخزون
+    books_touched = 0   # عدد الكتب اللي اتعدّل مخزونها
+    already_restored = 0  # طلبات مخزونها رجع قبل كده (ملغية) فمش بنحسبها تاني
+    missing_books = 0   # كتب اتحذفت من الكتالوج فمفيش مخزون يترجع فيها
+
+    if restore:
+        per_book = {}
+        for o in orders:
+            items = o.get("items") or []
+            if not items:
+                continue
+            if o.get("stock_restored"):
+                already_restored += 1
+                continue
+            for it in items:
+                bid = str(it.get("book_id") or "")
+                try:
+                    qty = int(num(it.get("qty", 0)))
+                except (TypeError, ValueError):
+                    qty = 0
+                if not bid or qty <= 0:
+                    continue
+                per_book[bid] = per_book.get(bid, 0) + qty
+
+        for bid, qty in per_book.items():
+            try:
+                res = d.books.update_one({"_id": ObjectId(bid)}, {"$inc": {"stock": qty}})
+            except Exception:
+                res = None
+            if res is not None and res.matched_count:
+                copies += qty
+                books_touched += 1
+            else:
+                missing_books += 1
+
+    deleted = 0
+    if codes:
+        # على دفعات: $in بكذا ألف كود في مرة واحدة بيتقل على الداتابيز
+        for i in range(0, len(codes), 500):
+            chunk = codes[i:i + 500]
+            try:
+                deleted += d.orders.delete_many({"code": {"$in": chunk}}).deleted_count
+            except PyMongoError:
+                break
+
+    try:
+        remaining = d.orders.count_documents({})
+    except PyMongoError:
+        remaining = 0
+
+    cache_clear("books")
+    print(f"[orders-delete-all] deleted={deleted} restore={restore} copies={copies} "
+          f"books={books_touched} already_restored={already_restored} remaining={remaining} "
+          f"ip={client_ip()}")
+
+    return jsonify({
+        "status": "success",
+        "deleted": deleted,
+        "remaining": remaining,
+        "stock_restored": bool(restore and copies > 0),
+        "copies": copies,
+        "books": books_touched,
+        "already_restored": already_restored,
+        "missing_books": missing_books,
+    })
+
 @app.route("/admin/orders/<code>", methods=["POST"])
 @admin_required
 def api_update_order(code):

@@ -144,3 +144,59 @@
   .order-card__actions { width: 100%; }
   .order-card__actions .a-btn { flex: 1; }
 }
+
+/* ================= حذف كل الطلبات ================= */
+.a-modal__box--wide { max-width: 500px; }
+
+.page-head__actions #deleteAllOrders { border-color: rgba(255, 95, 95, 0.4); }
+
+.a-toggle--danger {
+  border-color: rgba(255, 95, 95, 0.28);
+  margin-bottom: 14px;
+}
+
+.a-toggle--danger small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--a-muted);
+  line-height: 1.6;
+}
+
+.del-typed { display: block; margin-bottom: 16px; }
+
+.del-typed > span {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #dbe6ec;
+}
+
+.del-typed > span b {
+  color: #ff8a8a;
+  font-weight: 800;
+  padding: 0 4px;
+  border-radius: 5px;
+  background: rgba(255, 95, 95, 0.14);
+}
+
+.del-typed .a-input {
+  text-align: center;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.del-typed .a-input.is-bad {
+  border-color: rgba(255, 95, 95, 0.65);
+  box-shadow: 0 0 0 3px rgba(255, 95, 95, 0.12);
+}
+
+.del-warn { color: var(--a-amber); }
+
+@media (max-width: 640px) {
+  .page-head__actions { width: 100%; }
+  .page-head__actions .a-btn { flex: 1; }
+  .a-toggle--danger { align-items: flex-start; }
+}
