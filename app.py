@@ -35,6 +35,12 @@ DB_NAME = os.environ.get("DB_NAME", "astore_db")
 ADMIN_USER = (os.environ.get("ADMIN_USER", "admin").strip() or "admin")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "").strip()  # فاضي = الدخول للإدارة مقفول
 
+# ---- حد محاولات الدخول للوحة الإدارة ----
+# ٥ محاولات غلط من نفس الـIP في ربع ساعة = قفل ربع ساعة.
+LOGIN_MAX_FAILS = int(os.environ.get("LOGIN_MAX_FAILS", "5"))
+LOGIN_FAIL_WINDOW = int(os.environ.get("LOGIN_FAIL_WINDOW", "900"))   # ثواني
+LOGIN_LOCK_SECONDS = int(os.environ.get("LOGIN_LOCK_SECONDS", "900"))
+
 class ConfigError(Exception):
     """إعداد ناقص في البيئة."""
     pass
@@ -646,6 +652,45 @@ def device_guard():
                         extra={"device": did, "ip": extra["ip"], "ua": extra["ua"]})
         return _banned_page(minutes, reason="device")
     return None
+
+# ---- هيدرز الأمان ----
+# الـCSP بيسمح بالخطوط من Google Fonts والستايل/السكربت المضمّن في القوالب،
+# وبيمنع أي سكربت من دومين تاني، وبيمنع إن حد يحط الموقع جوه iframe.
+CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: https:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'self'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+    resp.headers.setdefault("Content-Security-Policy", CSP_POLICY)
+
+    # على https بس: نجبر الكوكيز تبقى Secure ونبعت HSTS.
+    # على http (لوكال) بنسيبها زي ما هي عشان الجلسة تشتغل عادي.
+    https = request.is_secure or (request.headers.get("X-Forwarded-Proto", "").lower() == "https")
+    if https:
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        if not app.config.get("SESSION_COOKIE_SECURE"):
+            try:
+                cookies = resp.headers.getlist("Set-Cookie")
+                if cookies:
+                    del resp.headers["Set-Cookie"]
+                    for c in cookies:
+                        resp.headers.add("Set-Cookie", c if "secure" in c.lower() else c + "; Secure")
+            except Exception as e:
+                print("[security-headers] cookie secure failed:", type(e).__name__, e)
+    return resp
 
 @app.after_request
 def set_device_cookie(resp):
@@ -1791,15 +1836,66 @@ def api_order_status(code):
     return resp
 
 # ---- لوحة الإدارة ----
+def _login_lock_left(ip):
+    """كام ثانية فاضلة على قفل الدخول للـIP ده (٠ = مفتوح)."""
+    if not ip or LOGIN_MAX_FAILS <= 0:
+        return 0
+    now = time.time()
+    try:
+        fails = list(db().login_attempts.find(
+            {"ip": ip, "ts": {"$gte": now - LOGIN_FAIL_WINDOW}},
+            {"ts": 1}).sort("ts", -1).limit(LOGIN_MAX_FAILS))
+    except PyMongoError:
+        return 0          # لو الداتابيز واقعة، الباسورد نفسه لسه بيتفحص
+    if len(fails) < LOGIN_MAX_FAILS:
+        return 0
+    last = float(fails[0].get("ts") or 0)
+    left = int(last + LOGIN_LOCK_SECONDS - now)
+    return max(0, left)
+
+
+def _login_fail_add(ip):
+    if not ip or LOGIN_MAX_FAILS <= 0:
+        return
+    now = time.time()
+    try:
+        db().login_attempts.insert_one({"ip": ip, "ts": now})
+        db().login_attempts.delete_many({"ts": {"$lt": now - 86400}})
+    except PyMongoError:
+        pass
+
+
+def _login_fail_clear(ip):
+    if not ip:
+        return
+    try:
+        db().login_attempts.delete_many({"ip": ip})
+    except PyMongoError:
+        pass
+
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
+    ip = client_ip()
     if request.method == "POST":
+        left = _login_lock_left(ip)
+        if left:
+            print(f"[admin-login] locked ip={ip} left={left}s")
+            flash(f"محاولات دخول كتير من الشبكة دي. جرب تاني بعد {max(1, left // 60)} دقيقة.")
+            return render_template("login.html"), 429
+
         if not ADMIN_PASSWORD:
             flash("ADMIN_PASSWORD مش متحدد في البيئة، لازم تحدده الأول قبل الدخول للإدارة.")
-        elif request.form.get("user") == ADMIN_USER and request.form.get("password") == ADMIN_PASSWORD:
-            session["admin"] = True
-            return redirect(url_for("admin_home"))
         else:
+            ok_user = hmac.compare_digest(request.form.get("user") or "", ADMIN_USER)
+            ok_pass = hmac.compare_digest(request.form.get("password") or "", ADMIN_PASSWORD)
+            if ok_user and ok_pass:
+                _login_fail_clear(ip)
+                session["admin"] = True
+                session.permanent = False
+                return redirect(url_for("admin_home"))
+            _login_fail_add(ip)
+            print(f"[admin-login] failed ip={ip}")
             flash("بيانات الدخول غلط.")
     return render_template("login.html")
 

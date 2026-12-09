@@ -142,3 +142,11 @@
   «الموقع — صفحة إتمام الطلب» و«مش معروف» للجهاز.
 • لوحة الإدارة كلها بقت من غير Font Awesome ومن غير أي CDN، فمفيش حاجة هتقع
   لو الإنترنت عند العميل بطيء.
+
+== v9: الأمان (ديسمبر 2026) ==
+1) حد محاولات الدخول للوحة الإدارة: 5 محاولات غلط من نفس الـIP في 15 دقيقة = قفل 15 دقيقة.
+   متغيرات اختيارية: LOGIN_MAX_FAILS / LOGIN_FAIL_WINDOW / LOGIN_LOCK_SECONDS
+2) هيدرز أمان على كل صفحة: X-Frame-Options, X-Content-Type-Options, Referrer-Policy,
+   Permissions-Policy, و Content-Security-Policy (بيسمح بـ Google Fonts وبالسكربت المضمّن في القوالب).
+3) على https: الكوكيز بتتبعت Secure تلقائيًا + HSTS. على http (لوكال) مفيش تغيير،
+   فتقدر تجرب على جهازك عادي. لو عايز تجبرها يدوي حط SESSION_COOKIE_SECURE=1.
