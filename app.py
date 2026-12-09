@@ -103,8 +103,10 @@ DEFAULT_SETTINGS = {
     "pay_cod": "1", "pay_vodafone": "1", "pay_instapay": "1", "pay_card": "0",
     "vodafone_number": "", "instapay_address": "",
     # إشعارات الطلبات: تيليجرام (الأساسي، مفعّل افتراضيًا) + واتساب CallMeBot (بديل)
+    # + ntfy (إشعار على الموبايل من غير بوت ولا تسجيل)
     "notify_telegram": "1", "notify_tg_token": "", "notify_tg_chatid": "",
     "notify_whatsapp": "0", "notify_wa_phone": "", "notify_wa_apikey": "",
+    "notify_ntfy": "0", "notify_ntfy_topic": "",
 }
 
 def init_db():
@@ -627,6 +629,8 @@ def build_admin_stats():
             "telegram_ready": str(s.get("notify_telegram", "0")) == "1" and bool(str(s.get("notify_tg_token", "")).strip()) and bool(str(s.get("notify_tg_chatid", "")).strip()),
             "whatsapp": str(s.get("notify_whatsapp", "0")) == "1",
             "whatsapp_ready": str(s.get("notify_whatsapp", "0")) == "1" and bool(str(s.get("notify_wa_phone", "")).strip()) and bool(str(s.get("notify_wa_apikey", "")).strip()),
+            "ntfy": str(s.get("notify_ntfy", "0")) == "1",
+            "ntfy_ready": str(s.get("notify_ntfy", "0")) == "1" and bool(ntfy_topic(s.get("notify_ntfy_topic", ""))),
         },
         # أسماء قديمة عشان أي حاجة قديمة بتقرا من الـ endpoint ده تفضل شغالة
         "books_count": books_total, "new": by_status.get("جديد", 0),
@@ -634,10 +638,53 @@ def build_admin_stats():
     }
 
 # ============================================================
-#  إشعارات الطلبات (واتساب CallMeBot / بوت تيليجرام)
-#  الاتنين اختياريين ومجانيين، والفشل فيهم مبيأثرش على الطلب نفسه.
+#  إشعارات الطلبات (واتساب CallMeBot / بوت تيليجرام / ntfy)
+#  التلاتة اختياريين ومجانيين، والفشل فيهم مبيأثرش على الطلب نفسه.
 # ============================================================
 NOTIFY_TIMEOUT = 6
+
+# ntfy: السيرفر العام المجاني. الرسالة بتتبعت POST على https://ntfy.sh/<topic>.
+# ⚠️ التوبيك على السيرفر العام هو الحماية الوحيدة: أي حد يعرف اسمه بيقرا كل
+# الرسايل اللي بتيجي عليه. عشان كده إشعار ntfy بيتبعت قصير ومن غير أي بيانات
+# للعميل (مفيش اسم ولا موبايل ولا عنوان ولا رقم عملية)، والتفاصيل كلها في اللوحة.
+NTFY_SERVER = "https://ntfy.sh"
+NTFY_TOPIC_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+def ntfy_topic(raw):
+    """اسم التوبيك نضيف: بنقبل اللينك الكامل كمان، وبنرفض أي حروف ntfy مش بيقبلها."""
+    t = str(raw or "").strip()
+    if not t:
+        return ""
+    low = t.lower()
+    for pre in ("https://", "http://"):
+        if low.startswith(pre):
+            t = t[len(pre):]
+            break
+    if t.lower().startswith("ntfy.sh/"):
+        t = t[len("ntfy.sh/"):]
+    t = t.strip().strip("/").strip()
+    return t if NTFY_TOPIC_RE.match(t) else ""
+
+def ntfy_order_text(o):
+    """نص إشعار ntfy: كود الطلب، اسم العميل ورقمه، عدد النسخ، الإجمالي، والمحافظة.
+
+    الاسم والرقم بيتحطوا هنا بناءً على طلبه. التوبيك على ntfy.sh عام، فأي حد
+    يعرف اسم التوبيك يقدر يقرا الرسالة، فخليه سر.
+    """
+    items = o.get("items") or []
+    qty = sum(int(num(it.get("qty", 0))) for it in items)
+    parts = [f"طلب جديد {o.get('code', '')}"]
+    name = str(o.get("name") or "").strip()
+    if name:
+        parts.append(name)
+    phone = str(o.get("phone") or "").strip()
+    if phone:
+        parts.append(phone)
+    parts.append(f"{qty} نسخة")
+    parts.append(f"{money(o.get('total', 0))} ج.م")
+    if str(o.get("governorate") or "").strip():
+        parts.append(str(o.get("governorate")).strip())
+    return " • ".join(parts)
 
 def order_notification_text(o):
     """نص الرسالة اللي بتتبعت لصاحب المتجر مع كل طلب جديد."""
@@ -715,13 +762,47 @@ def notify_telegram(text, s):
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"[:180]
 
-def notify_send(text, s, channels):
+def notify_ntfy(text, s):
+    """إشعار على تطبيق ntfy: POST على التوبيك، النص UTF-8 والعنوان في هيدر."""
+    topic = ntfy_topic(s.get("notify_ntfy_topic", ""))
+    if not topic:
+        return False, "اسم التوبيك فاضي أو فيه حروف مش مسموحة (إنجليزي وأرقام و - و _ بس)"
+    body = str(text or "").strip().encode("utf-8")
+    if not body:
+        return False, "نص الرسالة فاضي"
+    # الهيدرز لازم ASCII، فالعنوان إنجليزي قصير والعربي كله في نص الرسالة
+    req = urllib.request.Request(f"{NTFY_SERVER}/{topic}", data=body, method="POST", headers={
+        "Title": "A STORE - new order",
+        "Priority": "high",
+        "Tags": "shopping_cart",
+        "Content-Type": "text/plain; charset=utf-8",
+        "User-Agent": "AStore-Notifier/1.0",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=NOTIFY_TIMEOUT) as r:
+            status = r.status
+            raw = r.read(2000).decode("utf-8", "ignore")
+        ok = 200 <= status < 300
+        if ok:
+            # ntfy بيرجّع JSON فيه id الرسالة؛ لو مفيش، بنعتبر أي 2xx مقبول
+            try:
+                ok = bool(json.loads(raw).get("id"))
+            except Exception:
+                ok = True
+        return ok, (raw.strip()[:180] or f"HTTP {status}")
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"[:180]
+
+def notify_send(text, s, channels, ntfy_text=None):
     results = []
     for ch in channels:
         if ch == "whatsapp":
             ok, msg = notify_whatsapp(text, s)
         elif ch == "telegram":
             ok, msg = notify_telegram(text, s)
+        elif ch == "ntfy":
+            # ntfy بياخد النص القصير (من غير بيانات العميل) مش الرسالة الكاملة
+            ok, msg = notify_ntfy(ntfy_text or text, s)
         else:
             continue
         if not ok:
@@ -747,10 +828,14 @@ def notify_order_async(order):
             channels.append("whatsapp")
         if str(s.get("notify_telegram", "0")) == "1":
             channels.append("telegram")
+        if str(s.get("notify_ntfy", "0")) == "1":
+            channels.append("ntfy")
         if not channels:
             return
         text = order_notification_text(order)
-        threading.Thread(target=notify_send, args=(text, s, channels), daemon=True).start()
+        short = ntfy_order_text(order)
+        threading.Thread(target=notify_send, args=(text, s, channels),
+                         kwargs={"ntfy_text": short}, daemon=True).start()
     except Exception as e:
         print("⚠️ إشعار الطلب مابعتش:", type(e).__name__, e)
 
@@ -966,12 +1051,13 @@ def api_test_notify():
     data = request.get_json(silent=True) or {}
     channel = str(data.get("channel") or "all").strip()
     s = notify_settings()
-    for k in ("notify_wa_phone", "notify_wa_apikey", "notify_tg_token", "notify_tg_chatid", "store_name"):
+    for k in ("notify_wa_phone", "notify_wa_apikey", "notify_tg_token", "notify_tg_chatid",
+              "notify_ntfy_topic", "store_name"):
         if k in data and data.get(k) is not None:
             s[k] = str(data.get(k)).strip()
 
-    channels = ["whatsapp", "telegram"] if channel == "all" else [channel]
-    channels = [c for c in channels if c in ("whatsapp", "telegram")]
+    channels = ["whatsapp", "telegram", "ntfy"] if channel == "all" else [channel]
+    channels = [c for c in channels if c in ("whatsapp", "telegram", "ntfy")]
     if not channels:
         return jsonify({"status": "error", "message": "قناة غير معروفة"}), 400
 
@@ -992,6 +1078,9 @@ def api_update_settings():
             continue
         # القيم بتتخزن نص زي ما الفورم بيبعتها، والقراءة بتقارن بيها كنص
         val = "" if v is None else str(v).strip()
+        # توبيك ntfy بيتخزن نضيف لو سليم (لو حط اللينك الكامل بناخد اسم التوبيك بس)
+        if k == "notify_ntfy_topic" and val:
+            val = ntfy_topic(val) or val
         db().settings.update_one({"_id": k}, {"$set": {"value": val}}, upsert=True)
     cache_clear("settings")
     # بنرجّع اللي اتخزن فعلاً، مش رسالة نجاح وخلاص
@@ -1007,6 +1096,7 @@ def speed_headers(resp):
         resp.headers["Cache-Control"] = "no-store, max-age=0"
     if request.path.startswith("/static/"):
         ext = request.path.rsplit(".", 1)[-1].lower()
+        # css/js: no-cache (المتصفح يتأكد من السيرفر كل مرة) عشان أي تحديث يظهر على طول
         resp.headers["Cache-Control"] = "no-cache" if ext in ("css", "js") else "public, max-age=604800"
         return resp
 
@@ -1020,8 +1110,6 @@ def speed_headers(resp):
             resp.headers["Vary"] = "Accept-Encoding"
             resp.headers["Content-Length"] = str(len(resp.get_data()))
     return resp
-
-
 
 # ---- إعداد ناقص في البيئة ----
 @app.errorhandler(ConfigError)

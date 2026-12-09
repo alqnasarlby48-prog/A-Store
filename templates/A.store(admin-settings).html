@@ -146,7 +146,7 @@
           <span class="settings-section__icon"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg></span>
           <div>
             <h2 class="settings-section__title">إشعارات الطلبات</h2>
-            <p class="settings-section__sub">أول ما حد يطلب، الرسالة توصلك على تيليجرام (أو واتساب لو فعّلته)</p>
+            <p class="settings-section__sub">أول ما حد يطلب، الرسالة توصلك على تيليجرام (أو واتساب / ntfy لو فعّلتهم)</p>
           </div>
         </div>
 
@@ -201,6 +201,29 @@
               <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-test="whatsapp">ابعت رسالة تجريبية</button>
             </div>
             <div class="test-result" id="waResult"></div>
+          </div>
+        </div>
+
+        <div class="channel-card {% if s.notify_ntfy == '1' %}is-on{% endif %}" id="ntfyCard">
+          <div class="channel-card__head">
+            <span class="channel-card__name"><span class="channel-card__dot"></span> ntfy (إشعار على الموبايل، من غير بوت)</span>
+            <label class="a-toggle" style="margin:0;padding:6px 10px;background:transparent;border:none">
+              <span style="font-size:.8rem;color:#8fa3b0">مفعّل</span>
+              <input type="checkbox" id="ntfyActive" {% if s.notify_ntfy == '1' %}checked{% endif %} />
+            </label>
+          </div>
+          <div class="channel-card__body">
+            <div class="field-grid">
+              <div class="a-field a-field--full">
+                <label for="ntfyTopic">اسم التوبيك (Topic)</label>
+                <input class="a-input a-ltr" type="text" id="ntfyTopic" value="{{ s.notify_ntfy_topic }}" placeholder="astore-orders-7k2p" autocomplete="off" />
+              </div>
+            </div>
+            <div class="hint hint--warn">التوبيك على ntfy.sh عام ومفتوح: أي حد يعرف اسمه يقدر يقرا الرسايل، فخليه سر ومتشاركوش. الإشعار ده فيه اسم العميل ورقمه، فلو حسّيت إن التوبيك عرف حد، اعمل واحد جديد.</div>
+            <div class="channel-card__actions">
+              <button type="button" class="a-btn a-btn--ghost a-btn--sm" data-test="ntfy">ابعت رسالة تجريبية</button>
+            </div>
+            <div class="test-result" id="ntfyResult"></div>
           </div>
         </div>
       </section>
