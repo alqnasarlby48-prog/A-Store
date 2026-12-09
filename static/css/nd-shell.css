@@ -1,4 +1,21 @@
 /* الهيدر والسايدبار والفوتر المشتركين بين صفحات التصميم الجديد */
+:root {
+  --bg-dark: #020408;
+  --bg-card: #070b14;
+  --bg-glass: rgba(7, 11, 20, 0.88);
+  --header-bg: rgba(2, 4, 8, 0.95);
+  --footer-bg: #020306;
+  --cyan-primary: #00b4d8;
+  --blue-accent: #0077b6;
+  --cyan-glow: rgba(0, 180, 216, 0.2);
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --btn-text-on-accent: #020408;
+  --pill-bg: rgba(255, 255, 255, 0.03);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-glow: rgba(0, 180, 216, 0.35);
+}
+
 html.light-theme {
   --bg-dark: #f2f7fa;
   --bg-card: #ffffff;
@@ -439,18 +456,24 @@ html {
   scrollbar-width: thin;
   scrollbar-color: #22d3ee transparent;
 }
-.header-inner {
+html.light-theme {
+  color-scheme: light;
+}
+
+@media (max-width: 650px) {
+  .header-inner {
     gap: 10px;
   }
-.brand-area {
+  .brand-area {
     gap: 8px;
   }
-.left-actions {
+  .left-actions {
     gap: 8px;
   }
-.icon-buttons {
+  .icon-buttons {
     gap: 4px;
   }
+}
 
 /* القائمة الجانبية تفضل بره الشاشة لحد ما تتفتح (كانت بتظهر في صفحات مش محمّلة CSS التصميم كامل) */
 @media (max-width: 900px) {
@@ -467,3 +490,21 @@ html {
     right: 0;
   }
 }
+
+
+/* ============================================================
+   قواعد الهيدر والفوتر الكاملة (منقولة من تصميم الرئيسية)
+   عشان أي صفحة تحمّل الهيدر والفوتر لوحدها تبقى كاملة.
+   ============================================================ */
+.ui-icon { width: 18px; height: 18px; min-width: 18px; min-height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; display: block; }
+.main-footer { background: var(--footer-bg); border-top: 1px solid var(--border-subtle); padding: 60px 5% 30px; margin-top: 40px; transition: background-color 0.3s ease, border-color 0.3s ease; }
+.location-badge { display: inline-block; color: var(--cyan-primary) !important; background: var(--cyan-glow); padding: 6px 14px; border-radius: 8px; font-weight: 700; }
+.links-col ul { list-style: none; }
+.links-col ul li { margin-bottom: 10px; }
+.links-col ul li a { text-decoration: none; color: var(--text-muted); }
+.links-col ul li a:hover { color: var(--cyan-primary); }
+.social-icons { display: flex; gap: 14px; margin-bottom: 20px; }
+.social-icons a { width: 40px; height: 40px; border-radius: 50%; background: var(--bg-card); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; color: var(--text-main); text-decoration: none; transition: all 0.22s ease; }
+.social-icons a:hover { background: var(--cyan-primary); color: var(--btn-text-on-accent); }
+.copyright { font-size: 0.85rem !important; color: var(--text-muted) !important; margin-top: 15px; }
+.scroll-top-btn[hidden] { display: none; }

@@ -1,114 +1,36 @@
-@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap");
-
-body {
-  font-family: "Cairo", sans-serif;
-  background-color: #080a0c;
-  color: #ffffff;
-  line-height: 1.7;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-/* تصميم الهيدر الشريط اللي فوق */
-.main-header {
-  position: sticky;
-  top: 15px;
-  z-index: 1000;
-  width: 92%;
-  max-width: 1200px;
-  margin: 0 auto;
-}
-
-.header-container {
-  background: rgba(11, 15, 20, 0.85);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  border-radius: 50px;
-  padding: 12px 25px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.5),
-    0 0 15px rgba(0, 229, 255, 0.15);
-}
-
-.logo-box {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.logo-box img {
-  width: 45px;
-  height: 45px;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 2px solid #00e5ff;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.4);
-}
-
-.logo-box .title {
-  font-size: 1.4rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  background: linear-gradient(90deg, #ffffff, #00e5ff);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  margin: 0;
-}
-
-.nav-menu ul {
-  list-style: none;
-  display: flex;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-}
-
-.nav-menu ul li a {
-  text-decoration: none;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.95rem;
-  padding: 8px 18px;
-  border-radius: 20px;
-  transition: all 0.3s ease;
-}
-
-.nav-menu ul li a:hover {
-  background-color: #00e5ff;
-  color: #000000;
-  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
-}
-
-
-
+/* ============================================================
+   صفحة إتمام الطلب — بنفس لغة تصميم A STORE الجديد
+   (الهيدر والفوتر والألوان كلها من nd-shell.css ومتغيراتها)
+   ============================================================ */
 
 .checkout-section {
   max-width: 700px;
-  /* 112px = مساحة الهيدر الثابت، زي باقي صفحات التصميم الجديد */
-  margin: 0 auto 40px;
-  padding: 112px 20px 0;
-  color: #fff;
+  margin: 0 auto 60px;
+  padding: 132px 20px 0;
+  color: var(--text-main);
 }
 
 .page-title {
-  font-size: 1.8rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 900;
+  color: var(--text-main);
   margin-bottom: 20px;
-  color: #fff;
 }
 
 .notice-box {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px dashed rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
+  background: var(--pill-bg);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 14px;
   padding: 15px;
   text-align: center;
-  color: #b0bec5;
+  color: var(--text-muted);
   margin-bottom: 25px;
   font-size: 0.95rem;
+}
+
+.notice-box a {
+  color: var(--cyan-primary);
+  font-weight: 800;
 }
 
 .checkout-form .form-group {
@@ -118,292 +40,287 @@ body {
 .checkout-form label {
   display: block;
   margin-bottom: 8px;
-  color: #e0e0e0;
+  color: var(--text-main);
   font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .checkout-form input[type="text"],
 .checkout-form input[type="tel"],
-.checkout-form textarea {
+.checkout-form textarea,
+.checkout-form select {
   width: 100%;
-  background: #141a23;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
   padding: 12px 15px;
-  color: #fff;
-  font-size: 1rem;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.94rem;
   outline: none;
-  transition: border-color 0.3s;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
   box-sizing: border-box;
+  resize: vertical;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.checkout-form input::placeholder,
+.checkout-form textarea::placeholder {
+  color: var(--text-muted);
+  font-size: 0.88rem;
 }
 
 .checkout-form input:focus,
-.checkout-form textarea:focus {
-  border-color: #00e5ff;
+.checkout-form textarea:focus,
+.checkout-form select:focus {
+  border-color: var(--cyan-primary);
+  box-shadow: 0 0 0 3px var(--cyan-glow);
+}
+
+/* القائمة المنسدلة (المحافظة) بشكل حقول التصميم نفسها */
+.select-wrap {
+  position: relative;
+}
+
+.select-wrap select {
+  padding-left: 40px;
+  cursor: pointer;
+}
+
+.select-wrap .select-arrow {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.select-wrap select option {
+  background: var(--bg-card);
+  color: var(--text-main);
 }
 
 .section-subtitle {
   margin: 25px 0 15px;
-  font-size: 1.2rem;
-  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--text-main);
 }
 
 .payment-options {
   display: flex;
-  gap: 15px;
+  gap: 12px;
   margin-bottom: 20px;
+  flex-wrap: wrap;
 }
 
 .payment-card {
-  flex: 1;
+  flex: 1 1 150px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: #141a23;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
   padding: 15px;
   cursor: pointer;
-  transition: 0.3s;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-main);
+  transition: 0.25s ease;
 }
 
 .payment-card:has(input:checked) {
-  border-color: #00e5ff;
-  background: rgba(0, 229, 255, 0.05);
+  border-color: var(--border-glow);
+  background: var(--cyan-glow);
+  color: var(--cyan-primary);
 }
 
 .payment-card input[type="radio"] {
-  accent-color: #00e5ff;
+  accent-color: var(--cyan-primary);
   width: 18px;
   height: 18px;
 }
 
 .payment-instructions {
-  background: #141a23;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 12px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border-glow);
+  border-radius: 14px;
   padding: 20px;
   margin-bottom: 25px;
-  line-height: 1.6;
-  color: #cfd8dc;
+  line-height: 1.7;
+  color: var(--text-muted);
+  font-size: 0.94rem;
 }
 
 .payment-instructions strong {
-  color: #fff;
+  color: var(--text-main);
 }
 
 .payment-instructions .copy-num {
-  color: #00e5ff;
-  font-size: 1.1rem;
+  color: var(--cyan-primary);
+  font-size: 1.05rem;
   letter-spacing: 1px;
 }
 
 .order-summary-mini {
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 12px;
+  background: var(--pill-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
   padding: 15px 20px;
   margin-bottom: 25px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #b0bec5;
+  color: var(--text-muted);
+  font-size: 0.95rem;
 }
 
 .order-summary-mini .total-row {
-  color: #fff;
-  font-weight: bold;
-  font-size: 1.15rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 8px;
+  color: var(--text-main);
+  font-weight: 900;
+  font-size: 1.1rem;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
   margin-top: 4px;
+}
+
+/* صندوق الخطأ الأحمر — بيظهر لو الطلب اترفض من السيرفر */
+.form-error {
+  background: rgba(255, 59, 92, 0.12);
+  border: 1px solid rgba(255, 59, 92, 0.45);
+  color: #ff6b81;
+  border-radius: 14px;
+  padding: 13px 16px;
+  margin-bottom: 18px;
+  font-size: 0.93rem;
+  font-weight: 700;
+}
+
+.form-error[hidden] {
+  display: none;
 }
 
 .submit-order-btn {
   width: 100%;
-  background: #00bcd4;
-  color: #000;
-  font-weight: bold;
-  font-size: 1.1rem;
+  background: linear-gradient(135deg, var(--cyan-primary), var(--blue-accent));
+  color: var(--btn-text-on-accent);
+  font-family: inherit;
+  font-weight: 900;
+  font-size: 1.05rem;
   padding: 15px;
   border: none;
-  border-radius: 12px;
+  border-radius: 50px;
   cursor: pointer;
-  transition: 0.3s;
+  box-shadow: 0 4px 15px var(--cyan-glow);
+  transition: 0.25s ease;
 }
 
 .submit-order-btn:hover {
-  background: #00e5ff;
+  transform: translateY(-2px);
+  filter: brightness(1.08);
 }
 
-/* تنسيق الفوتر  */
-.main-footer {
-  padding: 20px 5% 30px;
-  margin-top: auto;
-}
-
-.footer-box {
-  background-color: #11161d;
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  border-radius: 20px;
-  padding: 35px 40px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 30px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-}
-
-.footer-col {
-  flex: 1;
-  min-width: 220px;
-}
-
-.brand-col h3 {
-  font-size: 1.7rem;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: #ffffff;
-  margin-bottom: 10px;
-}
-
-.brand-col p {
-  color: #b0bec5;
-  font-size: 0.95rem;
-  margin-bottom: 12px;
-}
-
-.location-badge {
-  display: inline-block;
-  color: #00e5ff !important;
-  background-color: rgba(0, 229, 255, 0.1);
-  padding: 5px 14px;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.9rem !important;
-}
-
-.links-col h4,
-.social-col h4 {
-  color: #ffffff;
-  font-size: 1.1rem;
-  margin-bottom: 15px;
-  font-weight: 700;
-}
-
-.links-col ul {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 0;
-  margin: 0;
-}
-
-.links-col ul li a {
-  text-decoration: none;
-  color: #00e5ff;
-  font-weight: 600;
-  font-size: 0.95rem;
-  transition: 0.3s;
-}
-
-.links-col ul li a:hover {
-  color: #ffffff;
-  padding-right: 6px;
-}
-
-.social-col {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-.social-icons {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.social-icons a {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(0, 229, 255, 0.3);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.15rem;
-  text-decoration: none;
-  transition: all 0.3s ease;
-}
-
-.social-icons a:hover {
-  background-color: #00e5ff;
-  color: #000000;
-  transform: translateY(-3px);
-  box-shadow: 0 0 15px rgba(0, 229, 255, 0.5);
-}
-
-.copyright {
-  color: #78909c;
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-/* التجاوب مع شاشات الموبايل */
-@media (max-width: 768px) {
-  .main-header {
-    width: 95%;
-    top: 10px;
-  }
-  .header-container {
-    padding: 10px 15px;
-  }
-  .logo-box .title {
-    font-size: 1.1rem;
-  }
-  .logo-box img {
-    width: 38px;
-    height: 38px;
-  }
-  .nav-menu ul li a {
-    padding: 6px 10px;
-    font-size: 0.85rem;
-  }
-  .footer-box {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 25px 20px;
-  }
-  .social-col {
-    align-items: center;
-  }
+.submit-order-btn:disabled {
+  opacity: 0.65;
+  cursor: progress;
+  transform: none;
 }
 
 @media (max-width: 650px) {
-  .hero-box {
-    padding: 35px 20px;
+  .checkout-section {
+    padding: 112px 16px 0;
+    margin-bottom: 40px;
   }
-  .hero-box h2 {
-    font-size: 1.6rem;
+  .payment-options {
+    gap: 10px;
   }
-  .btn-primary,
-  .btn-secondary {
-    width: 100%;
-    justify-content: center;
+  .payment-card {
+    padding: 12px 10px;
+    font-size: 0.88rem;
   }
 }
 
-/*متعدلش في حاجه مش عايز اضربك*/
+/* ============================================================
+   صفحة نجاح الطلب — علامة صح + كود الطلب
+   ============================================================ */
+.order-success-section {
+  max-width: 560px;
+}
 
-/* على الموبايل: عدم كسر اسم المتجر على سطرين */
-@media (max-width: 768px) {
-  .logo-box .title {
-    white-space: nowrap;
-  }
+.success-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-glow);
+  border-radius: 22px;
+  padding: 42px 26px 34px;
+  text-align: center;
+  box-shadow: 0 15px 35px rgba(15, 37, 55, 0.18), 0 0 22px var(--cyan-glow);
+}
+
+.success-icon {
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 22px;
+  border-radius: 50%;
+  background: var(--cyan-glow);
+  border: 2px solid var(--border-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 24px var(--cyan-glow);
+}
+
+.success-icon svg {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: var(--cyan-primary);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.success-title {
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 900;
+  color: var(--text-main);
+  margin-bottom: 18px;
+}
+
+.order-code-chip {
+  display: inline-block;
+  background: var(--pill-bg);
+  border: 1px dashed var(--cyan-primary);
+  color: var(--cyan-primary);
+  font-weight: 900;
+  letter-spacing: 2px;
+  padding: 12px 26px;
+  border-radius: 14px;
+  font-size: 1.35rem;
+  margin-bottom: 16px;
+  direction: ltr;
+}
+
+.success-sub {
+  color: var(--text-muted);
+  font-size: 0.94rem;
+  margin-bottom: 26px;
+  line-height: 1.8;
+}
+
+.success-home-btn {
+  display: inline-flex;
+  padding: 11px 32px;
+  border-radius: 50px;
+  font-weight: 900;
+  text-decoration: none;
 }

@@ -31,14 +31,6 @@ document.addEventListener("DOMContentLoaded", () => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 
-  const themeBtn = document.getElementById("theme-toggle-btn");
-  themeBtn?.addEventListener("click", () => {
-    const isLight = document.documentElement.classList.toggle("light-theme");
-    try {
-      localStorage.setItem("astore_theme_v1", isLight ? "light" : "dark");
-    } catch {}
-  });
-
   const notifBtn = document.getElementById("notif-toggle-btn");
   const notifDropdown = document.getElementById("notif-dropdown");
   const notifBadge = document.getElementById("notif-badge-count");

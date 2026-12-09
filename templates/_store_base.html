@@ -1,3 +1,5 @@
+{% set ep = request.endpoint or '' %}
+{% set active_page = 'home' if ep == 'home' else ('books' if ep in ['books', 'book_details'] else ('offers' if ep == 'offers' else ('about' if ep == 'about' else ('contact' if ep == 'contact' else '')))) %}
 <!doctype html>
 <html lang="ar" dir="rtl">
   <head>
@@ -41,12 +43,11 @@
     </script>
   </head>
 
-  <body>
+  <body{% block body_attrs %}{% endblock %}>
     <div id="main-site" class="show">
+      <div class="app-shell">
       <!-- الهيدر العائم الموحد لمتجر A STORE -->
-        <body>
-    <div class="app-shell">
-<header class="raya-header" data-active-page="home">
+      <header class="raya-header" data-active-page="{{ active_page }}">
         <div class="header-inner">
           <a href="{{ url_for('home') }}" class="brand-area">
             <div class="logo-ring">
@@ -60,10 +61,11 @@
 
           <nav class="center-nav" aria-label="التنقل الرئيسي">
             <ul>
-              <li><a href="{{ url_for('home') }}" data-nav="home" class="active">الرئيسية</a></li>
-              <li><a href="{{ url_for('books') }}" data-nav="books">الكتب</a></li>
-              <li><a href="{{ url_for('offers') }}" data-nav="offers">العروض</a></li>
-              <li><a href="{{ url_for('about') }}" data-nav="about">من نحن</a></li>
+              <li><a href="{{ url_for('home') }}" data-nav="home" class="{{ 'active' if active_page == 'home' }}">الرئيسية</a></li>
+              <li><a href="{{ url_for('books') }}" data-nav="books" class="{{ 'active' if active_page == 'books' }}">الكتب</a></li>
+              <li><a href="{{ url_for('offers') }}" data-nav="offers" class="{{ 'active' if active_page == 'offers' }}">العروض</a></li>
+              <li><a href="{{ url_for('about') }}" data-nav="about" class="{{ 'active' if active_page == 'about' }}">من نحن</a></li>
+              <li><a href="{{ url_for('contact') }}" data-nav="contact" class="{{ 'active' if active_page == 'contact' }}">تواصل معنا</a></li>
             </ul>
           </nav>
 
@@ -176,10 +178,11 @@
           </button>
         </div>
         <div class="sidebar-links">
-          <a href="{{ url_for('home') }}" class="active">الرئيسية</a>
-          <a href="{{ url_for('books') }}">الكتب</a>
-          <a href="{{ url_for('offers') }}">العروض</a>
-          <a href="{{ url_for('about') }}">من نحن</a>
+          <a href="{{ url_for('home') }}" class="{{ 'active' if active_page == 'home' }}">الرئيسية</a>
+          <a href="{{ url_for('books') }}" class="{{ 'active' if active_page == 'books' }}">الكتب</a>
+          <a href="{{ url_for('offers') }}" class="{{ 'active' if active_page == 'offers' }}">العروض</a>
+          <a href="{{ url_for('about') }}" class="{{ 'active' if active_page == 'about' }}">من نحن</a>
+          <a href="{{ url_for('contact') }}" class="{{ 'active' if active_page == 'contact' }}">تواصل معنا</a>
         </div>
       </div>
       <div id="sidebar-overlay" class="sidebar-overlay"></div>
@@ -202,6 +205,7 @@
               <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
               <li><a href="{{ url_for('offers') }}">العروض</a></li>
               <li><a href="{{ url_for('about') }}">من نحن</a></li>
+              <li><a href="{{ url_for('contact') }}">تواصل معنا</a></li>
               <li><a href="{{ url_for('cart') }}">السلة</a></li>
             </ul>
           </div>
@@ -258,8 +262,78 @@
           <polyline points="18 15 12 9 6 15" />
         </svg>
       </button>
+      </div>
     </div>
 
+    <!-- ================= سكريبت الواجهة المشترك =================
+         الهيدر العائم، القائمة الجانبية، وتبديل الوضع الداكن/الفاتح:
+         مكان واحد لكل الصفحات عشان مايحصلش تعارض بين صفحة وصفحة. -->
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const header = document.querySelector(".raya-header");
+        const scrollTopBtn = document.getElementById("scroll-top-btn");
+
+        // زر الوضع الداكن / الفاتح
+        const themeBtn = document.getElementById("theme-toggle-btn");
+        const syncThemeIcons = () => {
+          if (!themeBtn) return;
+          const light = root.classList.contains("light-theme");
+          const moon = themeBtn.querySelector(".moon-svg");
+          const sun = themeBtn.querySelector(".sun-svg");
+          if (moon) moon.style.display = light ? "none" : "block";
+          if (sun) sun.style.display = light ? "block" : "none";
+        };
+        syncThemeIcons();
+        if (themeBtn) {
+          themeBtn.addEventListener("click", () => {
+            const light = root.classList.toggle("light-theme");
+            try { localStorage.setItem("astore_theme_v1", light ? "light" : "dark"); } catch {}
+            syncThemeIcons();
+          });
+        }
+
+        // القائمة الجانبية للموبايل
+        const menuBtn = document.getElementById("menu-toggle-btn");
+        const closeBtn = document.getElementById("close-sidebar-btn");
+        const sidebar = document.getElementById("mobile-sidebar");
+        const overlay = document.getElementById("sidebar-overlay");
+        if (menuBtn && sidebar && overlay) {
+          const closeMenu = () => {
+            sidebar.classList.remove("active");
+            overlay.classList.remove("active");
+          };
+          menuBtn.addEventListener("click", () => {
+            sidebar.classList.add("active");
+            overlay.classList.add("active");
+          });
+          if (closeBtn) closeBtn.addEventListener("click", closeMenu);
+          overlay.addEventListener("click", closeMenu);
+          sidebar.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeMenu));
+        }
+
+        // حركة الهيدر عند السكرول + سهم العودة للأعلى
+        let ticking = false;
+        const onScroll = () => {
+          const y = window.scrollY;
+          if (header) header.classList.toggle("scrolled", y > 20);
+          if (scrollTopBtn) scrollTopBtn.hidden = y < 220;
+          ticking = false;
+        };
+        window.addEventListener("scroll", () => {
+          if (!ticking) { window.requestAnimationFrame(onScroll); ticking = true; }
+        }, { passive: true });
+        onScroll();
+        if (scrollTopBtn) {
+          scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+        }
+
+        // عداد السلة من السيرفر
+        if (window.AStoreCart && window.AStoreCart.updateAllBadges) {
+          window.AStoreCart.updateAllBadges();
+        }
+      })();
+    </script>
     <script src="{{ url_for('static', filename='javascript/A.store(cart-store).js') }}"></script>
     <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
     {% block scripts %}{% endblock %}

@@ -1,55 +1,53 @@
 {% extends "_store_base.html" %}
 {% block title %}A Store | إتمام الطلب{% endblock %}
 {% block styles %}
-    <style>
-      /* السايدبار بره الشاشة على الموبايل — مش معتمد على ترتيب تحميل ملفات الـCSS */
-      @media (max-width: 900px) {
-        .raya-header .center-nav { display: none !important; }
-        #mobile-sidebar, .mobile-sidebar {
-          position: fixed !important; top: 0 !important; right: -300px !important;
-          width: 280px !important; height: 100vh !important; z-index: 2000 !important; overflow-y: auto;
-        }
-        #mobile-sidebar.active, .mobile-sidebar.active { right: 0 !important; }
-      }
-    </style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(nd-home).css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/nd-checkout.css') }}" />
 {% endblock %}
 {% block content %}
     <main class="checkout-section">
       <h2 class="page-title">إتمام الطلب</h2>
 
-      <!-- تنبيه الحد الأقصى  -->
+      <!-- تنبيه الحد الأقصى -->
       {% if limit_notice %}<div class="notice-box">{{ limit_notice }}</div>{% endif %}
 
-      <form id="checkoutForm" class="checkout-form">
+      <form id="checkoutForm" class="checkout-form" novalidate>
         <div class="form-group">
           <label for="fullName">الاسم بالكامل *</label>
-          <input type="text" id="fullName" required placeholder="أدخل اسمك ثلاثي أو رباعي" />
+          <input type="text" id="fullName" required placeholder="أدخل اسمك ثلاثي أو رباعي" autocomplete="name" />
         </div>
+
         <div class="form-group">
           <label for="phone">رقم الموبايل *</label>
-          <input type="tel" id="phone" required placeholder="01xxxxxxxxx" pattern="^01[0-9]{9}$" />
+          <input type="tel" id="phone" required placeholder="01xxxxxxxxx" pattern="^01[0-9]{9}$" inputmode="numeric" autocomplete="tel" />
         </div>
+
         <div class="form-group">
-          <label for="governorate">منطقة التوصيل *</label>
-          {# التوصيل في مدينة طامية بس. لو التوصيل اتوسّع، ضيف المحافظة الجديدة في السطر اللي تحت. #}
+          <label for="governorate">المحافظة *</label>
+          {# التوصيل في مركز طامية بس. لو التوصيل اتوسّع، ضيف المنطقة الجديدة في السطر اللي تحت. #}
           {% set delivery_areas = ['طامية'] %}
-          <select id="governorate" name="governorate" required>
-            {% for area in delivery_areas %}
-            <option value="{{ area }}" {% if loop.first %}selected{% endif %}>{{ area }}</option>
-            {% endfor %}
-          </select>
+          <div class="select-wrap">
+            <select id="governorate" name="governorate" required>
+              {% for area in delivery_areas %}
+              <option value="{{ area }}" {% if loop.first %}selected{% endif %}>{{ area }}</option>
+              {% endfor %}
+            </select>
+            <svg class="select-arrow" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+          </div>
         </div>
+
         <div class="form-group">
           <label for="address">العنوان بالتفصيل *</label>
-          <textarea id="address" rows="3" required placeholder="عنوانك بالتفصيل"></textarea>
+          <textarea id="address" rows="3" required placeholder="عنوانك بالتفصيل" autocomplete="street-address"></textarea>
         </div>
+
         <div class="form-group">
           <label for="notes">ملاحظات (اختياري)</label>
           <input type="text" id="notes" placeholder="أي تفاصيل إضافية للتوصيل..." />
         </div>
+
+        <!-- قسم طرق الدفع -->
         <h3 class="section-subtitle">طريقة الدفع</h3>
+
         <div class="payment-options">
           {% for m in pay_methods %}
           <label class="payment-card">
@@ -61,22 +59,28 @@
         {% if not pay_methods %}
         <div class="notice-box">مفيش طريقة دفع متاحة دلوقتي. كلمنا على واتساب وهنظبط الطلب.</div>
         {% endif %}
+
+        <!-- صندوق تعليمات الدفع -->
         <div class="payment-instructions" id="paymentInstructions">
           <p id="instructionText">
             حوّل <strong id="finalTotalDisplay">0 ج.م</strong> وبعدها اكتب رقم العملية.
           </p>
           <div class="form-group" id="transactionGroup" style="margin-top: 15px; margin-bottom: 0; display: none">
             <label for="transactionId">رقم العملية / أو الرقم ال انت حولت منو كامل *</label>
-            <input type="text" id="transactionId" placeholder="مثال: 4829 أو رقم الموبايل" />
+            <input type="text" id="transactionId" placeholder="مثال: 4829 أو رقم الموبايل المحوّل منه" />
           </div>
         </div>
+
+        <!-- ملخص سريع للطلب -->
         <div class="order-summary-mini">
           <div>المجموع: <span id="subTotalDisplay">0</span> ج.م</div>
           <div>الشحن: <span id="shippingDisplay">60</span> ج.م</div>
           <div class="total-row">الإجمالي المطلوب: <span id="grandTotalDisplay">0</span> ج.م</div>
         </div>
+
         <div class="form-error" id="checkoutError" role="alert" hidden></div>
-        <button type="submit" class="submit-order-btn" id="submitOrderBtn"><i class="fa-solid fa-check-circle"></i> تأكيد وإرسال الطلب</button>
+
+        <button type="submit" class="submit-order-btn" id="submitOrderBtn">تأكيد وإرسال الطلب</button>
       </form>
     </main>
 {% endblock %}

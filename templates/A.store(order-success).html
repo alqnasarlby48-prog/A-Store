@@ -1,182 +1,19 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>تم استلام طلبك | A Store</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(checkout).css') }}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <style>
-      .success-card {
-        background: #141a23;
-        border: 1px solid rgba(0, 229, 255, 0.25);
-        border-radius: 16px;
-        padding: 30px 22px;
-        text-align: center;
-        max-width: 560px;
-        margin: 0 auto 25px;
-      }
-      .success-icon {
-        width: 72px; height: 72px; margin: 0 auto 15px;
-        border-radius: 50%;
-        background: rgba(0, 229, 255, 0.1);
-        border: 1px solid rgba(0, 229, 255, 0.4);
-        display: flex; align-items: center; justify-content: center;
-        font-size: 32px; color: #00e5ff;
-      }
-      .success-title { color: #fff; font-size: 1.25rem; margin-bottom: 8px; }
-      .success-sub { color: #b0bec5; font-size: 0.92rem; margin-bottom: 18px; }
-      .order-code-chip {
-        display: inline-block;
-        background: #0d1117;
-        border: 1px dashed #00e5ff;
-        color: #00e5ff;
-        font-weight: bold;
-        letter-spacing: 1px;
-        padding: 10px 18px;
-        border-radius: 10px;
-        font-size: 1.1rem;
-        margin-bottom: 8px;
-      }
-      .order-status-chip {
-        display: inline-block;
-        background: rgba(0, 229, 255, 0.08);
-        color: #00e5ff;
-        border-radius: 20px;
-        padding: 4px 14px;
-        font-size: 0.8rem;
-        margin-top: 10px;
-      }
-      .success-details {
-        background: #0d1117;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 12px;
-        padding: 18px;
-        text-align: right;
-        margin-top: 22px;
-        color: #cfd8dc;
-        font-size: 0.92rem;
-        line-height: 2;
-      }
-      .success-details .row { display: flex; justify-content: space-between; gap: 12px; }
-      .success-details .row span:first-child { color: #8fa0ad; }
-      .success-details .row span:last-child { color: #fff; text-align: left; }
-      .success-details hr { border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 10px 0; }
-      .item-line { display: flex; justify-content: space-between; gap: 10px; color: #fff; }
-      .item-line small { color: #8fa0ad; }
-      .total-line { color: #00e5ff; font-weight: bold; }
-      .success-actions { display: flex; gap: 12px; margin-top: 22px; }
-      .success-actions a {
-        flex: 1; text-align: center; text-decoration: none;
-        padding: 13px; border-radius: 10px; font-weight: bold; font-size: 0.95rem;
-      }
-      .btn-primary { background: #00bcd4; color: #000; }
-      .btn-ghost { background: transparent; color: #00e5ff; border: 1px solid rgba(0, 229, 255, 0.4); }
-    </style>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
-  </head>
-  <body data-order-code="{{ order.code }}" data-order-status="{{ order.status }}" data-order-pay="{{ order.payment_status }}">
-    <header class="main-header">
-      <div class="header-container">
-        <div class="logo-box">
-          <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
-          <h1 class="title">A STORE</h1>
-        </div>
-        <div class="header-actions">
-          <nav class="nav-menu">
-            <ul>
-              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-              <li><a href="{{ url_for('books') }}">الكتب</a></li>
-              <li><a href="{{ url_for('offers') }}">العروض</a></li>
-              <li><a href="{{ url_for('cart') }}">السلة</a></li>
-            </ul>
-          </nav>
-          <div class="bell-wrap" id="orderBell">
-            <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
-              <i class="fa-solid fa-bell" aria-hidden="true"></i>
-              <span class="bell-badge" id="bellBadge" hidden></span>
-            </button>
-            <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
-              <div class="bell-head">
-                <span class="bell-title">تحديثات طلباتك</span>
-                <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
-                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                </button>
-              </div>
-              <div class="bell-body" id="bellBody">
-                <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
-              </div>
-              <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <main class="checkout-section">
+{% extends "_store_base.html" %}
+{% block title %}تم استلام طلبك | A Store{% endblock %}
+{% block body_attrs %} data-order-code="{{ order.code }}" data-order-status="{{ order.status }}" data-order-pay="{{ order.payment_status }}"{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nd-checkout.css') }}" />
+{% endblock %}
+{% block content %}
+    <main class="checkout-section order-success-section">
       <div class="success-card">
-        <div class="success-icon"><i class="fa-solid fa-check"></i></div>
+        <div class="success-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><polyline points="4 12.5 9.5 18 20 6.5" /></svg>
+        </div>
         <h2 class="success-title">تم استلام طلبك بنجاح</h2>
-        <p class="success-sub">احتفظ برقم الطلب ده وهنكلمك على الموبايل لتأكيد التوصيل.</p>
-        <div class="order-code-chip">{{ order.code }}</div>
-        <div><span class="order-status-chip" id="orderStatusChip">{{ order.status }} • {{ order.payment_status }}</span></div>
-
-        <div class="success-details">
-          <div class="row"><span>الاسم</span><span>{{ order.name }}</span></div>
-          <div class="row"><span>الموبايل</span><span>{{ order.phone }}</span></div>
-          <div class="row"><span>المحافظة</span><span>{{ order.governorate }}</span></div>
-          <div class="row"><span>العنوان</span><span>{{ order.address }}</span></div>
-          {% if order.notes %}<div class="row"><span>ملاحظات</span><span>{{ order.notes }}</span></div>{% endif %}
-          <div class="row"><span>طريقة الدفع</span><span>{{ order.payment_method }}</span></div>
-          {% if order.payment_ref %}<div class="row"><span>رقم العملية</span><span>{{ order.payment_ref }}</span></div>{% endif %}
-          <hr />
-          {% for it in order.get('items', []) %}
-          <div class="item-line">
-            <span>{{ it.title }} {% if it.teacher %}<small>({{ it.teacher }})</small>{% endif %}</span>
-            <span>{{ it.qty }} × {{ '%g'|format(it.price) }} ج.م</span>
-          </div>
-          {% endfor %}
-          <hr />
-          <div class="row"><span>المجموع</span><span>{{ '%g'|format(order.subtotal) }} ج.م</span></div>
-          <div class="row"><span>الشحن</span><span>{{ 'مجاني' if order.shipping == 0 else ('%g'|format(order.shipping)) ~ ' ج.م' }}</span></div>
-          <div class="row total-line"><span>الإجمالي</span><span>{{ '%g'|format(order.total) }} ج.م</span></div>
-          {% if created %}<div class="row"><span>وقت الطلب</span><span>{{ created }}</span></div>{% endif %}
-        </div>
-
-        <div class="success-actions">
-          <a class="btn-primary" href="{{ url_for('books') }}">اشتري كتاب تاني</a>
-          <a class="btn-ghost" href="{{ url_for('home') }}">الرئيسية</a>
-        </div>
+        <div class="order-code-chip" id="orderCode">{{ order.code }}</div>
+        <p class="success-sub">احتفظ بالكود ده، وتقدر تتابع حالة طلبك من الجرس فوق في أي وقت.</p>
+        <a class="btn-primary success-home-btn" href="{{ url_for('home') }}">الرئيسية</a>
       </div>
     </main>
-
-    <footer class="main-footer">
-      <div class="footer-box">
-        <div class="footer-col brand-col">
-          <h3>A STORE</h3>
-          <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
-          <p class="location-badge">محافظة الفيوم - مركز طامية</p>
-        </div>
-        <div class="footer-col links-col">
-          <h4>روابط سريعة</h4>
-          <ul>
-            <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-            <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
-            <li><a href="{{ url_for('offers') }}">العروض</a></li>
-            <li><a href="{{ url_for('cart') }}">السلة</a></li>
-          </ul>
-        </div>
-        <div class="footer-col social-col">
-          <h4>تابعنا وتواصل معنا</h4>
-          <div class="social-icons">
-            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
-            <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
-          </div>
-          <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
-          <p class="copyright">Abdulrahman and Omar</p>
-        </div>
-      </div>
-    </footer>
-    <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
-  </body>
-</html>
+{% endblock %}
