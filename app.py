@@ -275,22 +275,185 @@ def inject_globals():
 
 # ---- صفحات المتجر ----
 @app.route("/")
-def home(): return render_template("A.store(home).html")
+def home():
+    # التصميم الجديد بيرندر الكتب من الداتابيز مش من كود ثابت
+    try:
+        books = [public_book(b) for b in db().books.find().sort("_id", -1).limit(6)]
+    except Exception:
+        books = []
+    return render_template("A.store(home).html", books=books)
 
 @app.route("/books")
-def books(): return render_template("A.store(books).html")
+def books():
+    """صفحة الكتب بالتصميم الجديد — الفلترة والترقيم على السيرفر."""
+    q = (request.args.get("q") or "").strip()
+    grade = (request.args.get("grade") or "").strip()
+    subject = (request.args.get("subject") or "").strip()
+    teacher = (request.args.get("teacher") or "").strip()
+    sort = (request.args.get("sort") or "featured").strip()
+    try:
+        page = max(1, int(request.args.get("page") or 1))
+    except (TypeError, ValueError):
+        page = 1
+
+    flt = {}
+    if grade: flt["grade"] = grade
+    if subject: flt["subject"] = subject
+    if teacher: flt["teacher"] = teacher
+    if q:
+        rx = re.compile(re.escape(q), re.IGNORECASE)
+        flt["$or"] = [{"title": rx}, {"teacher": rx}, {"subject": rx}, {"description": rx}]
+
+    order = [("_id", -1)]
+    if sort == "featured": order = [("featured", -1), ("_id", -1)]
+    elif sort == "price-asc": order = [("price", 1), ("_id", -1)]
+    elif sort == "price-desc": order = [("price", -1), ("_id", -1)]
+
+    per_page = 12
+    try:
+        total = db().books.count_documents(flt)
+        books_list = [public_book(b) for b in db().books.find(flt).sort(order).skip((page - 1) * per_page).limit(per_page)]
+        facets = list(db().books.find({}, {"grade": 1, "subject": 1, "teacher": 1}))
+    except Exception:
+        total, books_list, facets = 0, [], []
+
+    def distinct(key):
+        return sorted({(d.get(key) or "").strip() for d in facets} - {""})
+
+    pages = max(1, (total + per_page - 1) // per_page)
+
+    def page_url(n):
+        args = {}
+        for k, v in (("q", q), ("grade", grade), ("subject", subject), ("teacher", teacher), ("sort", sort)):
+            if v: args[k] = v
+        args["page"] = n
+        return url_for("books", **args)
+
+    return render_template(
+        "A.store(books).html",
+        books=books_list, total=total, pages=pages,
+        grades=distinct("grade"), subjects=distinct("subject"), teachers=distinct("teacher"),
+        f={"q": q, "grade": grade, "subject": subject, "teacher": teacher, "sort": sort},
+        sort_options=[("featured", "المميزة أولاً"), ("price-asc", "السعر: من الأقل للأعلى"), ("price-desc", "السعر: من الأعلى للأقل")],
+        page_links=[{"n": n, "url": page_url(n), "active": n == page} for n in range(1, pages + 1)],
+        prev_url=page_url(page - 1) if page > 1 else None,
+        next_url=page_url(page + 1) if page < pages else None,
+    )
 
 @app.route("/offers")
-def offers(): return render_template("A.store(offers).html")
+def offers():
+    """صفحة العروض بالتصميم الجديد — الفلترة والترتيب والترقيم على السيرفر."""
+    q = (request.args.get("q") or "").strip()
+    grade = (request.args.get("grade") or "").strip()
+    subject = (request.args.get("subject") or "").strip()
+    teacher = (request.args.get("teacher") or "").strip()
+    sort = (request.args.get("sort") or "discount-desc").strip()
+    try:
+        min_discount = int(float(request.args.get("min_discount") or 0))
+    except (TypeError, ValueError):
+        min_discount = 0
+    min_discount = max(0, min(100, min_discount))
+    try:
+        page = max(1, int(request.args.get("page") or 1))
+    except (TypeError, ValueError):
+        page = 1
+
+    flt = {"discount": {"$gt": 0}} if min_discount <= 0 else {"discount": {"$gte": min_discount}}
+    if grade: flt["grade"] = grade
+    if subject: flt["subject"] = subject
+    if teacher: flt["teacher"] = teacher
+    if q:
+        rx = re.compile(re.escape(q), re.IGNORECASE)
+        flt["$or"] = [{"title": rx}, {"teacher": rx}, {"subject": rx}]
+
+    order = OFFERS_SORTS.get(sort) or OFFERS_SORTS["discount-desc"]
+    per_page = OFFERS_PER_PAGE
+    try:
+        total = db().books.count_documents(flt)
+        pages = max(1, (total + per_page - 1) // per_page)
+        page = min(page, pages)
+        cursor = db().books.find(flt).sort(order).skip((page - 1) * per_page).limit(per_page)
+        offers_list = [public_book(b) for b in cursor]
+        facets = list(db().books.find({}, {"grade": 1, "subject": 1, "teacher": 1}))
+    except Exception:
+        total, pages, offers_list, facets = 0, 1, [], []
+
+    def distinct(key):
+        return sorted({(d.get(key) or "").strip() for d in facets} - {""})
+
+    def page_url(n, **over):
+        args = {}
+        for k, v in (("q", q), ("grade", grade), ("subject", subject), ("teacher", teacher), ("sort", sort)):
+            if v: args[k] = v
+        if min_discount: args["min_discount"] = min_discount
+        args.update(over)
+        args["page"] = n
+        return url_for("offers", **args)
+
+    def pill_url(val):
+        args = {}
+        for k, v in (("q", q), ("grade", grade), ("subject", subject), ("teacher", teacher), ("sort", sort)):
+            if v: args[k] = v
+        if val: args["min_discount"] = val
+        return url_for("offers", **args)
+
+    def sort_url(val):
+        args = {}
+        for k, v in (("q", q), ("grade", grade), ("subject", subject), ("teacher", teacher)):
+            if v: args[k] = v
+        if min_discount: args["min_discount"] = min_discount
+        args["sort"] = val
+        return url_for("offers", **args)
+
+    return render_template(
+        "A.store(offers).html",
+        offers=offers_list, total=total, pages=pages, min_discount=min_discount,
+        grades=distinct("grade"), subjects=distinct("subject"), teachers=distinct("teacher"),
+        f={"q": q, "grade": grade, "subject": subject, "teacher": teacher, "sort": sort},
+        discount_pills=[(0, "كل الخصومات"), (15, "15% فأكثر"), (25, "25% فأكثر"), (30, "30% فأكثر")],
+        sort_options=[("discount-desc", "الأعلى خصماً"), ("featured", "المميزة أولاً"),
+                      ("price-asc", "السعر: من الأقل للأعلى"), ("price-desc", "السعر: من الأعلى للأقل")],
+        page_links=[{"n": n, "url": page_url(n), "active": n == page} for n in range(1, pages + 1)],
+        prev_url=page_url(page - 1) if page > 1 else None,
+        next_url=page_url(page + 1) if page < pages else None,
+        pill_url=pill_url, sort_url=sort_url,
+    )
 
 @app.route("/cart")
-def cart(): return render_template("A.store(bascet).html")
+def cart():
+    items, subtotal, ship = cart_contents()
+    in_cart = {it["id"] for it in items}
+    try:
+        sugg = [public_book(b) for b in db().books.find({}, {"image": 0}).sort([("featured", -1), ("_id", -1)]).limit(8)]
+    except Exception:
+        sugg = []
+    suggestions = [b for b in sugg if b["id"] not in in_cart][:4]
+    return render_template("A.store(bascet).html", items=items, subtotal=subtotal,
+                           shipping=ship, suggestions=suggestions)
 
 @app.route("/checkout")
-def checkout(): return render_template("A.store(checkout).html", pay_methods=enabled_pay_methods())
+def checkout():
+    lim = max_books_limit()
+    return render_template("A.store(checkout).html", pay_methods=enabled_pay_methods(),
+                           limit_notice=limit_message(lim) if lim else "")
+
+@app.route("/book/<bid>")
+def book_details(bid):
+    try:
+        b = db().books.find_one({"_id": ObjectId(bid)})
+    except Exception:
+        b = None
+    if not b:
+        abort(404)
+    return render_template("A.store(book-details).html", b=public_book(b))
 
 @app.route("/about")
-def about(): return render_template("about.html")
+def about(): return render_template("A.store(about).html")
+
+@app.route("/contact")
+def contact():
+    wa = (settings().get("notify_wa_phone") or "").strip()
+    return render_template("A.store(contact).html", wa_phone=wa)
 
 # ---- APIs للمتجر ----
 def book_discount(b):
@@ -311,8 +474,7 @@ def with_offer_fields(b):
     d = book_discount(b)
     price = num(b.get("price", 0))
     old = num(b.get("old_price", 0))
-    if old <= price and 0 < d < 100:
-        old = round(price / (1 - d / 100.0), 2)
+    # السعر المشطوب مايتحسبش من نسبة الخصم — يظهر بس لو قديم مسجّل وأكبر من السعر
     if old > price:
         pct = int(round((old - price) / old * 100))
     else:

@@ -1,97 +1,178 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>A Store | الكتب</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(books).css') }}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
-  </head>
-  <body>
-    <header class="main-header">
-        <div class="header-container">
-          <div class="logo-box">
-            <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
-            <h1 class="title">A STORE</h1>
+{% extends "_store_base.html" %}
+{% block title %}A Store | الكتب{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nd-books.css') }}" />
+{% endblock %}
+{% block content %}
+    <main id="main-site" class="books-page-main">
+      <section class="books-hero">
+        <span class="sub-title">مكتبة A Store المعتمدة</span>
+        <h1>الكتب المتاحة</h1>
+        <p>
+          تصفح كل الكتب المتاحة في الموقع بما فيها الكتب المخفضة للمدرسين
+          المعتمدين في طامية والفيوم
+        </p>
+      </section>
+
+      <section class="filter-bar-section">
+        <form class="filter-panel" id="books-filter-form" method="get" action="{{ url_for('books') }}">
+          <div class="search-input-box">
+            <svg class="ui-icon field-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="16.65" y1="16.65" x2="21" y2="21" />
+            </svg>
+            <input
+              type="text"
+              id="book-search-input"
+              name="q"
+              value="{{ f.q }}"
+              placeholder="بحث باسم الكتاب أو المدرس..."
+              autocomplete="off"
+            />
           </div>
-          <div class="header-actions">
-            <nav class="nav-menu">
-              <ul>
-                <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-                <li><a href="{{ url_for('books') }}">الكتب</a></li>
-                <li><a href="{{ url_for('offers') }}">العروض</a></li>
-                <li><a href="{{ url_for('cart') }}">السلة</a></li>
-              </ul>
-            </nav>
-            <div class="bell-wrap" id="orderBell">
-              <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
-                <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                <span class="bell-badge" id="bellBadge" hidden></span>
-              </button>
-              <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
-                <div class="bell-head">
-                  <span class="bell-title">تحديثات طلباتك</span>
-                  <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                  </button>
+
+          <div class="select-box">
+            <select id="filter-grade" name="grade">
+              <option value="">كل الصفوف</option>
+              {% for v in grades %}
+              <option value="{{ v }}" {% if f.grade == v %}selected{% endif %}>{{ v }}</option>
+              {% endfor %}
+            </select>
+            <svg class="ui-icon chev-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
+
+          <div class="select-box">
+            <select id="filter-subject" name="subject">
+              <option value="">كل المواد</option>
+              {% for v in subjects %}
+              <option value="{{ v }}" {% if f.subject == v %}selected{% endif %}>{{ v }}</option>
+              {% endfor %}
+            </select>
+            <svg class="ui-icon chev-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
+
+          <div class="select-box">
+            <select id="filter-teacher" name="teacher">
+              <option value="">كل المدرسين</option>
+              {% for v in teachers %}
+              <option value="{{ v }}" {% if f.teacher == v %}selected{% endif %}>{{ v }}</option>
+              {% endfor %}
+            </select>
+            <svg class="ui-icon chev-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
+
+          <button type="submit" class="apply-filter-btn">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="4" y1="6" x2="20" y2="6" />
+              <line x1="8" y1="12" x2="20" y2="12" />
+              <line x1="12" y1="18" x2="20" y2="18" />
+            </svg>
+            <span>تطبيق</span>
+          </button>
+        </form>
+
+        <div class="results-toolbar">
+          <div class="results-count" id="results-count">
+            عرض <strong>{{ total }}</strong> كتب متاحة
+          </div>
+
+          <div class="sort-box">
+            <label for="sort-books">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="4" y1="6" x2="14" y2="6" />
+                <line x1="4" y1="12" x2="18" y2="12" />
+                <line x1="4" y1="18" x2="21" y2="18" />
+              </svg>
+              <span>ترتيب:</span>
+            </label>
+            <select id="sort-books" name="sort" form="books-filter-form" onchange="this.form.submit()">
+              {% for val, lab in sort_options %}
+              <option value="{{ val }}" {% if f.sort == val %}selected{% endif %}>{{ lab }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="books-catalog">
+        <div class="books-grid" id="books-grid">
+          <!-- كتاب 1 -->
+{% for b in books %}
+          <article
+            class="book-card" data-book-id="{{ b.id }}"
+          >
+            <div class="book-media">
+              {% if b.discount %}<span class="sale-pill">-{{ b.discount }}%</span>{% endif %}
+              <span class="book-badge">{{ b.grade }}</span>
+              <a href="{{ url_for('book_details', bid=b.id) }}">
+                <img
+                  src="{{ b.image_url or url_for('static', filename='pic/books/book-cover.jpeg') }}"
+                  alt="{{ b.title }}"
+                />
+              </a>
+            </div>
+            <div class="book-body">
+              <span class="book-subject-tag">{{ b.subject }}</span>
+              <h3>
+                <a href="{{ url_for('book_details', bid=b.id) }}">{{ b.title }}</a>
+              </h3>
+              <p class="teacher-name">
+                <svg class="ui-icon mini-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>المدرس: {{ b.teacher }}</span>
+              </p>
+              <div class="book-footer-row">
+                <div class="price-box">
+                  <span class="price">{{ money(b.price) }} ج.م</span>
+                  {% if b.price_before and b.price_before > b.price %}<del class="old-price">{{ money(b.price_before) }} ج.م</del>{% endif %}
                 </div>
-                <div class="bell-body" id="bellBody">
-                  <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
-                </div>
-                <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
+                <button type="button" class="add-cart-btn" data-book-id="{{ b.id }}">
+                  <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="9" cy="20" r="1.6" />
+                    <circle cx="18" cy="20" r="1.6" />
+                    <path d="M2.5 3h3l2.2 12.5a2 2 0 0 0 2 1.6h9.3a2 2 0 0 0 2-1.6L23 6H6.2" />
+                  </svg>
+                  <span>أضف للسلة</span>
+                </button>
               </div>
             </div>
-          </div>
+          </article>
+{% endfor %}
+          {% if not books %}
+          <p class="books-empty-msg">مفيش كتب مطابقة للبحث ده.</p>
+          {% endif %}
         </div>
-      </header>
 
-    <main class="books-page-section">
-      <h2 class="page-title">الكتب</h2>
-      <div class="filter-bar">
-        <input type="text" id="searchInput" class="filter-input" placeholder="بحث..." />
-        <select id="gradeFilter" class="filter-select">
-          <option value="all">كل الصفوف</option>
-          <option value="الصف الأول الثانوي">الصف الأول الثانوي</option>
-          <option value="الصف الثاني الثانوي">الصف الثاني الثانوي</option>
-          <option value="الصف الثالث الثانوي">الصف الثالث الثانوي</option>
-        </select>
-        <select id="subjectFilter" class="filter-select"><option value="all">كل المواد</option></select>
-        <select id="teacherFilter" class="filter-select"><option value="all">كل المدرسين</option></select>
-        <button type="button" id="applyFilterBtn" class="filter-btn">تطبيق</button>
-      </div>
-      <div class="books-container" id="booksContainer"></div>
+        <div class="empty-state" id="empty-state" style="display: none">
+          <svg class="ui-icon empty-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+          <h3>مفيش كتب مطابقة للبحث ده حالياً</h3>
+          <p>جرب تغير الفلتر أو تضغط على زر إعادة التعيين لعرض كل الكتب.</p>
+          <a class="reset-filter-btn" href="{{ url_for('books') }}">
+            إعادة ضبط الفلاتر
+          </a>
+        </div>
+
+        <nav class="pagination-bar" aria-label="ترقيم صفحات الكتب">
+          {% if prev_url %}<a class="page-arrow-btn" href="{{ prev_url }}" title="السابق"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6" /></svg></a>{% endif %}
+          <div class="page-numbers">
+            {% for it in page_links %}
+            <a class="page-num-btn{% if it.active %} active{% endif %}" href="{{ it.url }}">{{ it.n }}</a>
+            {% endfor %}
+          </div>
+          {% if next_url %}<a class="page-arrow-btn" href="{{ next_url }}" title="التالي"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6" /></svg></a>{% endif %}
+        </nav>
+      </section>
     </main>
-
-    <footer class="main-footer">
-      <div class="footer-box">
-        <div class="footer-col brand-col">
-          <h3>A STORE</h3>
-          <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
-          <p class="location-badge">محافظة الفيوم - مركز طامية</p>
-        </div>
-        <div class="footer-col links-col">
-          <h4>روابط سريعة</h4>
-          <ul>
-            <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-            <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
-            <li><a href="{{ url_for('offers') }}">العروض</a></li>
-            <li><a href="{{ url_for('cart') }}">السلة</a></li>
-          </ul>
-        </div>
-        <div class="footer-col social-col">
-          <h4>تابعنا وتواصل معنا</h4>
-          <div class="social-icons">
-            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
-            <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
-          </div>
-          <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
-          <p class="copyright">Abdulrahman and Omar</p>
-        </div>
-      </div>
-    </footer>
-    <script src="{{ url_for('static', filename='javascript/A.store(books).js') }}"></script>
-    <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
-  </body>
-</html>
+{% endblock %}
+{% block scripts %}{% endblock %}

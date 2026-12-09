@@ -1,58 +1,27 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>إتمام الطلب | A Store</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(checkout).css') }}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
-  </head>
-  <body>
-    <header class="main-header">
-      <div class="header-container">
-        <div class="logo-box">
-          <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
-          <h1 class="title">A STORE</h1>
-        </div>
-        <div class="header-actions">
-          <nav class="nav-menu">
-            <ul>
-              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-              <li><a href="{{ url_for('books') }}">الكتب</a></li>
-              <li><a href="{{ url_for('offers') }}">العروض</a></li>
-              <li><a href="{{ url_for('cart') }}">السلة</a></li>
-            </ul>
-          </nav>
-          <div class="bell-wrap" id="orderBell">
-            <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
-              <i class="fa-solid fa-bell" aria-hidden="true"></i>
-              <span class="bell-badge" id="bellBadge" hidden></span>
-            </button>
-            <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
-              <div class="bell-head">
-                <span class="bell-title">تحديثات طلباتك</span>
-                <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
-                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                </button>
-              </div>
-              <div class="bell-body" id="bellBody">
-                <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
-              </div>
-              <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
-
+{% extends "_store_base.html" %}
+{% block title %}A Store | إتمام الطلب{% endblock %}
+{% block styles %}
+    <style>
+      /* السايدبار بره الشاشة على الموبايل — مش معتمد على ترتيب تحميل ملفات الـCSS */
+      @media (max-width: 900px) {
+        .raya-header .center-nav { display: none !important; }
+        #mobile-sidebar, .mobile-sidebar {
+          position: fixed !important; top: 0 !important; right: -300px !important;
+          width: 280px !important; height: 100vh !important; z-index: 2000 !important; overflow-y: auto;
+        }
+        #mobile-sidebar.active, .mobile-sidebar.active { right: 0 !important; }
+      }
+    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(nd-home).css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/nd-checkout.css') }}" />
+{% endblock %}
+{% block content %}
     <main class="checkout-section">
       <h2 class="page-title">إتمام الطلب</h2>
-      <div class="notice-box">
-        التوصيل متاح في مدينة طامية بس.
-        {% if max_books %}<br />الحد الأقصى {{ books_phrase(max_books) }} إجمالاً في الطلب الواحد.{% endif %}
-      </div>
+
+      <!-- تنبيه الحد الأقصى  -->
+      {% if limit_notice %}<div class="notice-box">{{ limit_notice }}</div>{% endif %}
+
       <form id="checkoutForm" class="checkout-form">
         <div class="form-group">
           <label for="fullName">الاسم بالكامل *</label>
@@ -110,35 +79,7 @@
         <button type="submit" class="submit-order-btn" id="submitOrderBtn"><i class="fa-solid fa-check-circle"></i> تأكيد وإرسال الطلب</button>
       </form>
     </main>
-
-    <footer class="main-footer">
-      <div class="footer-box">
-        <div class="footer-col brand-col">
-          <h3>A STORE</h3>
-          <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
-          <p class="location-badge">محافظة الفيوم - مركز طامية</p>
-        </div>
-        <div class="footer-col links-col">
-          <h4>روابط سريعة</h4>
-          <ul>
-            <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-            <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
-            <li><a href="{{ url_for('offers') }}">العروض</a></li>
-            <li><a href="{{ url_for('cart') }}">السلة</a></li>
-          </ul>
-        </div>
-        <div class="footer-col social-col">
-          <h4>تابعنا وتواصل معنا</h4>
-          <div class="social-icons">
-            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
-            <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
-          </div>
-          <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
-          <p class="copyright">Abdulrahman and Omar</p>
-        </div>
-      </div>
-    </footer>
-    <script src="{{ url_for('static', filename='javascript/A.store(checkout).js') }}"></script>
-    <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
-  </body>
-</html>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='javascript/nd-checkout.js') }}"></script>
+{% endblock %}

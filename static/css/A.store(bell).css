@@ -10,6 +10,37 @@
   gap: 14px;
 }
 
+/* ===== تثبيت الهيدر: اللوجو + (اللينكات + الجرس) جوه الصندوق على كل المقاسات =====
+   الصندوق بيسمح بالسطر التاني بدل ما العناصر تخرج بره أو النص يركب على اللينكات. */
+.header-container {
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 6px;
+}
+
+.logo-box {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.logo-box .title {
+  white-space: nowrap;
+}
+
+.header-actions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.nav-menu {
+  min-width: 0;
+}
+
+.nav-menu ul {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .bell-wrap {
   position: relative;
   display: flex;
@@ -342,14 +373,21 @@
 /* على الشاشات الضيقة جداً الهيدر بيكون مليان، فبنصغّر حاجتين بسيطتين
    (حشو لينكات النافبار وحجم الجرس) عشان الجرس يدخل من غير ما يطلع برة الشاشة.
    شكل الهيدر نفسه ما بيتغيرش. */
-@media (max-width: 414px) {
-  .header-actions {
-    gap: 5px;
+/* ===== الموبايل: الهيدر سطرين =====
+   سطر للوجو وسطر للينكات والجرس، عشان مفيش نص يركب على لينك ومفيش حاجة تخرج
+   بره الصندوق. من غير تصغير مبالغ فيه للنص. */
+@media (max-width: 560px) {
+  .header-container {
+    justify-content: center;
+    row-gap: 8px;
+    column-gap: 0;
+    padding: 10px 14px;
   }
 
   .logo-box {
+    width: 100%;
+    justify-content: center;
     gap: 8px;
-    min-width: 0;
   }
 
   .logo-box img {
@@ -357,28 +395,34 @@
     height: 34px;
   }
 
-  /* الاسم ميتقسمش على سطرين عشان الهيدر يفضل سطر واحد */
   .logo-box .title {
-    font-size: 0.95rem;
+    font-size: 1.05rem;
     letter-spacing: 0;
-    white-space: nowrap;
   }
 
-  .nav-menu ul {
+  .header-actions {
+    width: 100%;
+    justify-content: center;
     gap: 6px;
   }
 
+  .nav-menu ul {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
   .nav-menu ul li a {
-    padding: 6px 5px;
-    font-size: 0.76rem;
+    padding: 6px 9px;
+    font-size: 0.82rem;
     white-space: nowrap;
   }
 
   .bell-btn {
-    width: 32px;
-    height: 32px;
-    font-size: 0.85rem;
-    flex: 0 0 32px;
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+    flex: 0 0 34px;
   }
 
   .bell-badge {
@@ -391,33 +435,10 @@
   }
 }
 
-/* موبايلات قديمة بعرض 320-340: تصغير بسيط كمان عشان كل حاجة تدخل */
-@media (max-width: 340px) {
-  .logo-box .title {
-    font-size: 0.88rem;
-  }
-
-  .logo-box img {
-    width: 30px;
-    height: 30px;
-  }
-
-  .nav-menu ul {
-    gap: 4px;
-  }
-
+/* 320-360: تصغير بسيط للينكات بس، والهيدر بيفضل سطرين */
+@media (max-width: 360px) {
   .nav-menu ul li a {
-    padding: 5px 3px;
-  }
-
-  .nav-menu ul li a {
-    padding: 5px 4px;
-    font-size: 0.72rem;
-  }
-
-  .bell-btn {
-    width: 30px;
-    height: 30px;
-    flex: 0 0 30px;
+    padding: 5px 7px;
+    font-size: 0.78rem;
   }
 }

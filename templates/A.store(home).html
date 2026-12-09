@@ -1,112 +1,323 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>A Store | الرئيسية</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(home).css') }}" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+{% extends "_store_base.html" %}
+{% block title %}A Store | الرئيسية{% endblock %}
+{% block styles %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(nd-home).css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
-  </head>
-  <body>
-    <div id="book-intro">
-      <div class="book-scene">
-        <div class="book" id="book">
-          <div class="right-static-page">
-            <h2>أهلاً بك</h2>
-            <p>في مكتبة A STORE<br />كل كتب المدرسين الأونلاين في طامية بين إيديك</p>
-          </div>
-          <div class="page"></div><div class="page"></div>
-          <div class="cover"><div class="intro-logo">A STORE</div><div class="cover-subtitle">مكتبة لكتب الثانوية والبكالوريا</div></div>
-        </div>
-      </div>
-    </div>
+{% endblock %}
+{% block content %}
 
-    <div id="main-site">
-      <header class="main-header">
-        <div class="header-container">
-          <div class="logo-box">
-            <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
-            <h1 class="title">A STORE</h1>
+      <!-- ================= القسم الأول: المربع الترحيبي ================= -->
+      <section class="hero-section">
+        <div class="hero-wrapper">
+          <div class="floating-teacher-img teacher-1" title="مستر محمد صلاح">
+            <img
+              src="{{ url_for('static', filename='pic/teachers/teacher-1.jpg') }}"
+              alt="مستر محمد صلاح"
+            />
           </div>
-          <div class="header-actions">
-            <nav class="nav-menu">
-              <ul>
-                <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-                <li><a href="{{ url_for('books') }}">الكتب</a></li>
-                <li><a href="{{ url_for('offers') }}">العروض</a></li>
-                <li><a href="{{ url_for('cart') }}">السلة</a></li>
-              </ul>
-            </nav>
-            <div class="bell-wrap" id="orderBell">
-              <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
-                <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                <span class="bell-badge" id="bellBadge" hidden></span>
-              </button>
-              <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
-                <div class="bell-head">
-                  <span class="bell-title">تحديثات طلباتك</span>
-                  <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                  </button>
-                </div>
-                <div class="bell-body" id="bellBody">
-                  <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
-                </div>
-                <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
-              </div>
+
+          <div class="hero-box">
+            <span class="hero-badge"
+              >📍 التوصيل متاح في محافظة الفيوم - مركز طامية</span
+            >
+            <h2>مكتبتك الأونلاين لكل كتب المدرسين في مكان واحد</h2>
+            <p class="hero-desc">
+              اهلا بيك في موقع <strong>Astore</strong> لبيع كتب اشهر المدرسين
+              الاونلاين مثل أنجلشاوي واحمد عادل ومحمد صلاح
+            </p>
+            <div class="hero-buttons">
+              <a href="{{ url_for('books') }}" class="btn-primary">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"
+                  />
+                  <path
+                    d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"
+                  />
+                </svg>
+                <span>تصفح الكتب المتاحة</span>
+              </a>
+              <a
+                href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y"
+                target="_blank"
+                class="btn-secondary"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  fill="currentColor"
+                  aria-hidden="true"
+                  style="flex-shrink: 0; display: block"
+                >
+                  <path
+                    d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.82 14.07c-.24.68-1.41 1.3-1.93 1.35-.5.05-1.13.07-1.82-.15-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.15-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.59-.36.79-.36.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.58.82 2.01.89 2.16.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.75 1.24 1.61 2.01 1.11.99 2.05 1.3 2.34 1.45.29.14.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.14.27.1 1.7.8 1.99.95.29.14.48.22.55.34.07.12.07.7-.17 1.38z"
+                  />
+                </svg>
+                <span>انضم لقناة الواتساب</span>
+              </a>
             </div>
           </div>
-        </div>
-      </header>
 
-      <section class="hero-section">
-        <div class="hero-box">
-          <span class="hero-badge">📍 التوصيل متاح في محافظة الفيوم - مركز طامية</span>
-          <h2>مكتبتك الأونلاين لكل كتب المدرسين في مكان واحد</h2>
-          <p class="hero-desc">
-            أهلاً بيك في موقع <strong>A STORE</strong>، نوفر لك أحدث كتب وملازم أشهر المدرسين مثل
-            <a href="https://www.youtube.com/@MahmoudRadwan.Englishawy" target="_blank">إنجلشاوي</a>،
-            <a href="https://www.youtube.com/@mohamedsalah.bassthalk" target="_blank">محمد صلاح</a>،
-            <a href="https://www.youtube.com/@mrahmedadel9962" target="_blank">أحمد عادل</a>
-            وغيرهم بأسرع توصيل لباب بيتك.
-          </p>
-          <div class="hero-buttons">
-            <a href="{{ url_for('books') }}" class="btn-primary"><i class="fa-solid fa-book-open"></i> تصفح الكتب المتاحة</a>
-            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank" class="btn-secondary"><i class="fa-brands fa-whatsapp"></i> انضم لقناة الواتساب</a>
+          <div class="floating-teacher-img teacher-2" title="مستر محمود رضوان">
+            <img
+              src="{{ url_for('static', filename='pic/teachers/teacher-2.jpg') }}"
+              alt="مستر محمود رضوان"
+            />
+          </div>
+
+          <div class="floating-rating-pill">
+            <div class="rating-badge">
+              <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon
+                  points="12 2.5 15.05 8.68 21.87 9.67 16.93 14.48 18.1 21.26 12 18.06 5.9 21.26 7.07 14.48 2.13 9.67 8.95 8.68 12 2.5"
+                />
+              </svg>
+              <span>4.9 تقييم الطلاب</span>
+            </div>
           </div>
         </div>
       </section>
 
-      <footer class="main-footer">
-        <div class="footer-box">
-          <div class="footer-col brand-col">
-            <h3>A STORE</h3>
-            <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
-            <p class="location-badge">محافظة الفيوم - مركز طامية</p>
-          </div>
-          <div class="footer-col links-col">
-            <h4>روابط سريعة</h4>
-            <ul>
-              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-              <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
-              <li><a href="{{ url_for('offers') }}">العروض</a></li>
-              <li><a href="{{ url_for('cart') }}">السلة</a></li>
-            </ul>
-          </div>
-          <div class="footer-col social-col">
-            <h4>تابعنا وتواصل معنا</h4>
-            <div class="social-icons">
-              <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
-              <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
+      <!-- ================= قسم (مِن هُم؟ / A STORE) العائم بخلفية جزيئية ناعمة ================= -->
+      <section class="who-clean-section" id="who-are-they">
+        <div class="who-particles" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span>
+        </div>
+
+        <div class="who-clean-stage" id="who-float-stage">
+          <div class="who-clean-box" id="who-tilt-box">
+            <span class="who-clean-ar">مِن هُم؟</span>
+            <div class="who-clean-brand" dir="ltr">
+              <span>A ST</span>
+              <span class="who-clean-o" title="A STORE">
+                <img
+                  src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}"
+                  alt="شعار A STORE"
+                />
+              </span>
+              <span class="who-clean-re">RE</span>
             </div>
-            <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
-            <p class="copyright">Abdulrahman and Omar</p>
+            <p class="who-clean-sub">
+              مكتبة لطلاب مركز طامية بمحافظة الفيوم لكتب المدرسين الأونلاين<br>هدفنا الأول والأهم هو إرضاء العميل
+            </p>
+            <a href="{{ url_for('about') }}" class="who-clean-btn">
+              <span>اعرف عنا أكتر</span>
+              <span aria-hidden="true">←</span>
+            </a>
           </div>
         </div>
-      </footer>
-    </div>
-<script src="{{ url_for('static', filename='javascript/home.js') }}"></script>
-  <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
-</html>
+      </section>
+
+      <!-- ================= قسم مميزات المتجر (لماذا A Store؟) ================= -->
+      <section class="why-astore-section">
+        <div class="section-header">
+          <span class="sub-title">لماذا يجب عليك استخدام Astore</span>
+          <h2>انت دائمًا تستحق الأفضل</h2>
+          <p>نحن نحاول دائمًا إرضاء العميل وتقديم له افضل خدمه حتى تليق به</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon">
+              <div class="icon-badge-box">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M1 7h13v10H1z" />
+                  <path d="M14 10h4l3 3v4h-7v-7z" />
+                  <circle cx="5.5" cy="18.5" r="1.8" />
+                  <circle cx="17.5" cy="18.5" r="1.8" />
+                </svg>
+              </div>
+              <span class="f-num">01</span>
+            </div>
+            <h3>وصول الكتب سريعا</h3>
+            <p>نحاول بقدر المستطاع ان نوفر الكتب لك سريعاَ.</p>
+          </div>
+
+          <div class="feature-card highlight-card">
+            <div class="feature-icon">
+              <div class="icon-badge-box">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 2.5l8 3.5v6c0 5.2-3.4 9.5-8 11-4.6-1.5-8-5.8-8-11V6l8-3.5z"
+                  />
+                  <polyline points="8.5 12 11 14.5 15.8 9.7" />
+                </svg>
+              </div>
+              <span class="f-num">02</span>
+            </div>
+            <h3>كتب أصلية ومضمونة</h3>
+            <p>نوفر كتب أشهر المدرسين الأونلاين بطباعة أصلية وواضحة.</p>
+          </div>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <div class="icon-badge-box">
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 13a8 8 0 0 1 16 0" />
+                  <rect x="2.5" y="12.5" width="4" height="6.5" rx="1.8" />
+                  <rect x="17.5" y="12.5" width="4" height="6.5" rx="1.8" />
+                  <path d="M18 19a4 4 0 0 1-4 2h-2" />
+                </svg>
+              </div>
+              <span class="f-num">03</span>
+            </div>
+            <h3>دعم مستمر للطلاب</h3>
+            <p>
+              خدمة عملاء جاهزة للرد على استفساراتكم ومتابعة الطلبات أول بأول.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= قسم الكتب المميزة ================= -->
+      <section class="featured-books" id="featured-books">
+        <div class="section-header">
+          <span class="sub-title">اختيارات A Store</span>
+          <h2>الكتب المميزة</h2>
+          <p>أكثر الكتب والملازم طلباً للمدرسين المعتمدين في طامية والفيوم</p>
+        </div>
+
+        <div class="books-container">
+          {% for b in books %}
+<article class="book-card">
+            <div class="book-media">
+              <span class="book-badge">{{ b.grade }}</span>
+              <button
+                type="button"
+                class="fav-btn"
+                title="أضف للمفضلة"
+                aria-label="أضف للمفضلة"
+              >
+                <svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"
+                  />
+                </svg>
+              </button>
+              <a href="{{ url_for('book_details', bid=b.id) }}">
+                <img
+                  src="{{ b.image_url or url_for('static', filename='pic/books/book-cover.jpeg') }}"
+                  alt="{{ b.title }}"
+                />
+              </a>
+            </div>
+            <div class="book-body">
+              <span class="book-subject-tag">{{ b.subject }}</span>
+              <h3>
+                <a href="{{ url_for('book_details', bid=b.id) }}">{{ b.title }}</a>
+              </h3>
+              <p class="teacher-name">
+                <span>المدرس: {{ b.teacher }}</span>
+              </p>
+              <div class="book-footer-row">
+                <span class="price">{{ money(b.price) }} ج.م{% if b.price_before and b.price_before > b.price %}<del class="price-old">{{ money(b.price_before) }} ج.م</del>{% endif %}</span>
+                <button type="button" class="add-cart-btn" data-book-id="{{ b.id }}">
+                  <svg
+                    class="btn-cart-icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle cx="9" cy="20" r="1.6" />
+                    <circle cx="18" cy="20" r="1.6" />
+                    <path
+                      d="M2.5 3h3l2.2 12.5a2 2 0 0 0 2 1.6h9.3a2 2 0 0 0 2-1.6L23 6H6.2"
+                    />
+                  </svg>
+                  <span>أضف للسلة</span>
+                </button>
+              </div>
+            </div>
+          </article>
+{% endfor %}
+
+          
+
+          
+        </div>
+
+        <div class="featured-more-wrap">
+          <a href="{{ url_for('books') }}" class="btn-primary">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"
+              />
+              <path
+                d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13v17h6.5a2.5 2.5 0 0 1 2.5 2V5.5z"
+              />
+            </svg>
+            <span>عرض كل الكتب</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- ================= قسم الأسئلة الشائعة ================= -->
+      <section class="faq-section">
+        <div class="faq-container">
+          <div class="faq-header-box">
+            <div class="faq-icon-circle">؟</div>
+            <span class="sub-title">مركز المساعدة</span>
+            <h2>أسئلة شائعة</h2>
+            <p>
+              كل ما تريد معرفته عن التسوق، طلب الكتب، والتوصيل من مكتبة A Store.
+            </p>
+          </div>
+
+          <div class="faq-accordion">
+            <div class="faq-item">
+              <button type="button" class="faq-question">
+                <span>اين المكان؟</span>
+                <span class="faq-arrow">⌄</span>
+              </button>
+              <div class="faq-answer">
+                <p>نحن متواجدون في مصر محافظة الفيوم مركز طامية.</p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" class="faq-question">
+                <span>ما هي وسائل الدفع المتاحة لدينا؟</span>
+                <span class="faq-arrow">⌄</span>
+              </button>
+              <div class="faq-answer">
+                <p>
+                  متاح الدفع نقداً عند الاستلام، أو التحويل الفوري عبر فودافون
+                  كاش وإنستا باي.
+                </p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" class="faq-question">
+                <span>هل تقدمون خدمة تغليف الكتب والملازم؟</span>
+                <span class="faq-arrow">⌄</span>
+              </button>
+              <div class="faq-answer">
+                <p>
+                  نعم، جميع الكتب والأسئلة تُغلف بعناية فائقة لضمان وصولها بحالة
+                  ممتازة ومحمية بالكامل.
+                </p>
+              </div>
+            </div>
+
+            <div class="faq-item">
+              <button type="button" class="faq-question">
+                <span>كيف يمكنني متابعة حالة طلبي؟</span>
+                <span class="faq-arrow">⌄</span>
+              </button>
+              <div class="faq-answer">
+                <p>
+                  يمكنك مراقبه اشعاراتك علي الموقع او التواصل معانا من صفحة
+                  الواتس
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='javascript/A.store(nd-home).js') }}"></script>
+{% endblock %}
