@@ -429,7 +429,9 @@ def cart():
         sugg = []
     suggestions = [b for b in sugg if b["id"] not in in_cart][:4]
     return render_template("A.store(bascet).html", items=items, subtotal=subtotal,
-                           shipping=ship, suggestions=suggestions)
+                           shipping=ship, suggestions=suggestions,
+                           pay_methods=enabled_pay_methods(),
+                           limit_notice=limit_message(max_books_limit()) if max_books_limit() else "")
 
 @app.route("/checkout")
 def checkout():

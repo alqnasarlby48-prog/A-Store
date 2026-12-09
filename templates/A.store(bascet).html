@@ -157,6 +157,165 @@
           </aside>
         </div>
       </main>
+
+      <div id="checkout-modal-overlay" class="checkout-modal-overlay" hidden>
+        <div
+          class="checkout-modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-modal-title"
+        >
+          <div class="checkout-modal-head">
+            <div>
+              <span class="modal-badge">تأكيد الطلب</span>
+              <h2 id="checkout-modal-title">تأكيد الطلب</h2>
+            </div>
+            <button
+              type="button"
+              id="close-checkout-btn"
+              class="close-modal-btn"
+              aria-label="إغلاق"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div class="modal-order-snapshot">
+            <div class="snap-row">
+              <span>عدد الكتب:</span>
+              <strong id="modal-books-count">0 كتاب</strong>
+            </div>
+            <div class="snap-row">
+              <span>سعر الكتب:</span>
+              <strong id="modal-subtotal">0 ج.م</strong>
+            </div>
+            <div class="snap-row">
+              <span>مصاريف التوصيل:</span>
+              <strong id="modal-shipping">0 ج.م</strong>
+            </div>
+            <div class="snap-row snap-total">
+              <span>الإجمالي المطلوب:</span>
+              <strong id="modal-grand-total">0 ج.م</strong>
+            </div>
+          </div>
+
+          <form id="checkout-order-form" data-csrf="{{ csrf_token() }}" class="checkout-fields" novalidate>
+            <div class="field-group">
+              <label for="buyer-name">الاسم الكامل <span class="req-star">*</span></label>
+              <input
+                type="text"
+                id="buyer-name"
+                placeholder="اكتب الاسم الكامل"
+                required
+              />
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label for="buyer-phone">رقم الهاتف <span class="req-star">*</span></label>
+                <input
+                  type="tel"
+                  id="buyer-phone"
+                  placeholder="01xxxxxxxxx"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="buyer-phone-alt">رقم هاتف ثاني (اختياري)</label>
+                <input
+                  type="tel"
+                  id="buyer-phone-alt"
+                  placeholder="01xxxxxxxxx"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="buyer-governorate">المحافظة / المركز (ثابت)</label>
+              <input
+                type="text"
+                id="buyer-governorate"
+                value="الفيوم - مركز طامية"
+                readonly
+                aria-readonly="true"
+                class="locked-input"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="buyer-area">العنوان <span class="req-star">*</span></label>
+              <input
+                type="text"
+                id="buyer-area"
+                placeholder="مثال: شارع المركز أو بجوار..."
+                required
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="buyer-note">ملاحظة (اختياري)</label>
+              <textarea
+                id="buyer-note"
+                rows="2"
+                placeholder="أي ملاحظات إضافية بخصوص الطلب أو التوصيل..."
+              ></textarea>
+            </div>
+
+            <div class="field-group">
+              <label>طريقة الدفع <span class="req-star">*</span></label>
+              <div class="payment-pills" id="payment-pills">
+{% for m in pay_methods %}
+                <button type="button" class="pay-pill{% if loop.first %} active{% endif %}" data-pay="{{ m.key }}">{{ m.label }}</button>
+{% endfor %}
+              </div>
+            </div>
+
+            <div id="vodafone-cash-box" class="payment-extra-box" hidden>
+              <div class="payment-info-note">
+                حوّل إلى رقم فودافون كاش: <strong dir="ltr" id="vodafone-number"></strong>
+              </div>
+              <div class="field-group">
+                <label for="vodafone-sender-phone">
+                  الرقم الذي تم التحويل منه <span class="req-star">*</span>
+                </label>
+                <input
+                  type="tel"
+                  id="vodafone-sender-phone"
+                  placeholder="01xxxxxxxxx"
+                />
+              </div>
+            </div>
+
+            <div id="instapay-box" class="payment-extra-box" hidden>
+              <div class="payment-info-note">
+                حوّل إلى حساب إنستا باي: <strong dir="ltr" id="instapay-address"></strong>
+              </div>
+              <div class="field-group">
+                <label for="instapay-ref-number">
+                  رقم العملية <span class="req-star">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="instapay-ref-number"
+                  placeholder="أدخل رقم العملية بعد التحويل"
+                />
+              </div>
+            </div>
+
+            <p id="checkout-error-msg" class="checkout-error-msg" hidden></p>
+            <p id="checkout-success-msg" class="checkout-success-msg" hidden></p>
+
+            <button
+              type="submit"
+              id="confirm-order-btn"
+              class="checkout-submit-btn"
+            >
+              <span>تأكيد الطلب</span>
+            </button>
+          </form>
+        </div>
+      </div>
 {% endblock %}
 {% block scripts %}
     <script src="{{ url_for('static', filename='javascript/nd-bascet.js') }}"></script>
