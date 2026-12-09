@@ -75,6 +75,10 @@
             <label for="freeShippingThreshold">شحن مجاني للطلبات فوق (0 = مفيش)</label>
             <input class="a-input" type="number" step="0.1" id="freeShippingThreshold" required value="{{ s.free_shipping_over }}" />
           </div>
+          <div class="a-field">
+            <label for="maxBooksPerOrder">أقصى عدد كتب في الطلب الواحد</label>
+            <input class="a-input" type="number" step="1" min="1" max="99" id="maxBooksPerOrder" required value="{{ s.max_books_per_order }}" />
+          </div>
         </div>
       </section>
 

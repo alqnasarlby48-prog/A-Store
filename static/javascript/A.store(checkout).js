@@ -2,6 +2,27 @@ document.addEventListener("DOMContentLoaded", async () => {
   const csrfMeta = document.querySelector('meta[name="csrf-token"]');
   const csrfToken = csrfMeta ? csrfMeta.content : "";
 
+  const errorBox = document.getElementById("checkoutError");
+  const submitBtn = document.getElementById("submitOrderBtn");
+
+  // رسالة الخطأ بتظهر جوه الصفحة في صندوق أحمر بدل الـ alert
+  function clearError() {
+    if (!errorBox) return;
+    errorBox.hidden = true;
+    errorBox.textContent = "";
+  }
+
+  function showError(message, focusEl) {
+    if (!errorBox) {
+      alert(message);
+      return;
+    }
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+    errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (focusEl && focusEl.focus) focusEl.focus({ preventScroll: true });
+  }
+
   // 1) بنجيب السلة والإعدادات من السيرفر (السلة متخزنة في الجلسة مش في المتصفح)
   let data;
   try {
@@ -9,7 +30,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!res.ok) throw new Error("HTTP " + res.status);
     data = await res.json();
   } catch (e) {
-    alert("مش قادر أجيب بيانات السلة. اتأكد إن النت شغال وحدّث الصفحة.");
+    showError("مش قادر أجيب بيانات السلة. اتأكد إن النت شغال وحدّث الصفحة.");
+    if (submitBtn) submitBtn.disabled = true;
     return;
   }
 
@@ -66,8 +88,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       const addr = settings.instapay_address || "";
       html = addr
         ? `حوّل <strong>${grandTotal} ج.م</strong> عبر إنستا باي إلى: <strong class="copy-num">${addr}</strong> وبعدها اكتب رقم العملية (أو الرقم ال انت حولت منو كامل).`
-        
-
         : `عنوان إنستا باي مش متسجل في إعدادات المتجر. كلمنا على واتساب قبل التحويل.`;
     }
 
@@ -84,15 +104,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // 3) إرسال الطلب للسيرفر
   const checkoutForm = document.getElementById("checkoutForm");
-  const submitBtn = document.getElementById("submitOrderBtn");
 
   if (checkoutForm) {
     checkoutForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      clearError();
 
       const selected = document.querySelector('input[name="paymentMethod"]:checked');
       if (!selected) {
-        alert("اختار طريقة دفع الأول.");
+        showError("اختار طريقة دفع الأول.");
         return;
       }
 
@@ -107,7 +127,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       };
 
       if (!payload.name || !payload.phone || !payload.governorate || !payload.address) {
-        alert("لازم تكمل الاسم والموبايل والمحافظة والعنوان.");
+        showError("لازم تكمل الاسم والموبايل والمحافظة والعنوان.");
+        return;
+      }
+      if (!/^01[0-9]{9}$/.test(payload.phone)) {
+        showError("رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم.", document.getElementById("phone"));
         return;
       }
 
@@ -132,9 +156,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           return;
         }
 
-        alert(resData.message || "مش قادر أكمّل الطلب. جرب تاني.");
+        showError(resData.message || "مش قادر أكمّل الطلب. جرب تاني.");
       } catch (err) {
-        alert("فشل الاتصال بالسيرفر. اتأكد إن النت شغال وجرب تاني.");
+        showError("فشل الاتصال بالسيرفر. اتأكد إن النت شغال وجرب تاني.");
       }
 
       if (submitBtn) {

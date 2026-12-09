@@ -85,9 +85,11 @@ body {
 
 
 .checkout-section {
+  width: 100%;
   max-width: 700px;
   margin: 40px auto;
   padding: 0 20px;
+  box-sizing: border-box;
   color: #fff;
 }
 
@@ -134,8 +136,35 @@ body {
   box-sizing: border-box;
 }
 
+.checkout-form select {
+  width: 100%;
+  background-color: #141a23;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 12px 15px;
+  color: #fff;
+  font-size: 1rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.3s;
+  box-sizing: border-box;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2300e5ff' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 15px center;
+  background-size: 12px;
+}
+
+.checkout-form select option {
+  background-color: #141a23;
+  color: #fff;
+}
+
 .checkout-form input:focus,
-.checkout-form textarea:focus {
+.checkout-form textarea:focus,
+.checkout-form select:focus {
   border-color: #00e5ff;
 }
 
@@ -231,6 +260,24 @@ body {
 
 .submit-order-btn:hover {
   background: #00e5ff;
+}
+
+.submit-order-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* رسالة الخطأ بتظهر جوه الصفحة في صندوق أحمر بدل الـ alert */
+.form-error {
+  background: rgba(255, 82, 82, 0.08);
+  border: 1px solid rgba(255, 82, 82, 0.55);
+  color: #ff8a8a;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.6;
 }
 
 /* تنسيق الفوتر  */

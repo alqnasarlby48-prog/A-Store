@@ -101,6 +101,8 @@ def ensure_indexes():
 DEFAULT_SETTINGS = {
     "store_name": "A STORE", "shipping": "60", "free_shipping_over": "0",
     "pay_cod": "1", "pay_vodafone": "1", "pay_instapay": "1", "pay_card": "0",
+    # أقصى عدد كتب في الطلب الواحد (بيتعدل من صفحة الإعدادات وبيتنفذ هنا)
+    "max_books_per_order": "2",
     "vodafone_number": "", "instapay_address": "",
     # إشعارات الطلبات: تيليجرام (الأساسي، مفعّل افتراضيًا) + واتساب CallMeBot (بديل)
     # + ntfy (إشعار على الموبايل من غير بوت ولا تسجيل)
@@ -193,6 +195,44 @@ def pay_enabled(key):
             return str(s.get(flag, "0")) == "1"
     return False
 
+# ---- الحد الأقصى لعدد الكتب في الطلب الواحد ----
+MAX_BOOKS_DEFAULT = 2
+
+def max_books_limit():
+    """الحد الأقصى لعدد الكتب في الطلب الواحد من الإعدادات.
+
+    بيرجع 0 لو الإعداد متسجل بصفر أو بقيمة مش رقم، ومعناها مفيش حد أقصى.
+    لو الإعداد مش موجود أصلاً (داتابيز قديمة) بنرجع للافتراضي.
+    """
+    s = settings()
+    raw = s.get("max_books_per_order", None)
+    if raw is None:
+        return MAX_BOOKS_DEFAULT
+    try:
+        n = int(float(str(raw).strip()))
+    except (TypeError, ValueError):
+        return MAX_BOOKS_DEFAULT
+    return n if n > 0 else 0
+
+def books_phrase(n):
+    """صيغة عربية سليمة لعدد الكتب: كتاب واحد / كتابين / 3 كتب / 11 كتاب."""
+    n = int(num(n, 0))
+    if n == 1:
+        return "كتاب واحد"
+    if n == 2:
+        return "كتابين"
+    if 3 <= n <= 10:
+        return f"{n} كتب"
+    return f"{n} كتاب"
+
+def limit_message(limit=None):
+    """رسالة واحدة للعميل في السلة وصفحة الدفع."""
+    limit = max_books_limit() if limit is None else limit
+    return f"الحد الأقصى {books_phrase(limit)} في الطلب الواحد. شيل كتاب وجرب تاني."
+
+def cart_qty_total(cart):
+    return sum(int(num(q, 0)) for q in (cart or {}).values())
+
 # ---- الأمان (CSRF) ----
 def generate_csrf_token():
     if "csrf" not in session:
@@ -229,6 +269,8 @@ def inject_globals():
         is_admin=bool(session.get("admin")),
         money=money,
         today_text=today_text,
+        max_books=max_books_limit(),
+        books_phrase=books_phrase,
     )
 
 # ---- صفحات المتجر ----
@@ -237,6 +279,9 @@ def home(): return render_template("A.store(home).html")
 
 @app.route("/books")
 def books(): return render_template("A.store(books).html")
+
+@app.route("/offers")
+def offers(): return render_template("A.store(offers).html")
 
 @app.route("/cart")
 def cart(): return render_template("A.store(bascet).html")
@@ -248,14 +293,49 @@ def checkout(): return render_template("A.store(checkout).html", pay_methods=ena
 def about(): return render_template("about.html")
 
 # ---- APIs للمتجر ----
+def book_discount(b):
+    """نسبة الخصم المسجلة على الكتاب (0 - 100)."""
+    try:
+        d = float(b.get("discount", 0) or 0)
+    except (TypeError, ValueError):
+        d = 0.0
+    return max(0.0, min(100.0, d))
+
+def with_offer_fields(b):
+    """بيحسب حقول العرض على الكتاب: نسبة الخصم والسعر المشطوب.
+
+    السعر اللي العميل بيدفعه هو price زي ما هو (مفيش أي خصم بيتخصم تاني).
+    السعر المشطوب هو old_price لو متسجل وأكبر من price، ولو مش متسجل بنحسبه
+    من نسبة الخصم، عشان الكارت يبقى دايمًا فيه رقم مشطوب حقيقي.
+    """
+    d = book_discount(b)
+    price = num(b.get("price", 0))
+    old = num(b.get("old_price", 0))
+    if old <= price and 0 < d < 100:
+        old = round(price / (1 - d / 100.0), 2)
+    if old > price:
+        pct = int(round((old - price) / old * 100))
+    else:
+        old = 0
+        pct = int(d)
+    b["discount"] = pct
+    b["price_before"] = old
+    b["on_offer"] = bool(d > 0)
+    return b
+
 def public_book(b):
     """بيمنع إن الغلاف (base64) يتبعت مع كل قائمة كتب — الصورة بتتحمل من /img/<id>."""
     b = fix_id(b)
     img = b.pop("image", None)
-    b["has_image"] = bool(img)
-    if img:
+    if img is not None:
+        b["has_image"] = True
         b["image_url"] = f"/img/{b['id']}"
-    return b
+    else:
+        # ممكن الصورة تكون مستبعدة من الاستعلام أصلاً، وفي الحالة دي بنعتمد على has_image
+        b["has_image"] = bool(b.get("has_image"))
+        if b["has_image"]:
+            b["image_url"] = f"/img/{b['id']}"
+    return with_offer_fields(b)
 
 @app.route("/img/<bid>")
 def book_image(bid):
@@ -319,6 +399,9 @@ def api_cart():
                 return jsonify({"status": "error", "message": "الكتاب مش موجود"}), 404
             if int(num(b.get("stock", 0), 0)) <= 0:
                 return jsonify({"status": "error", "message": "الكتاب ده خلص من المخزون"}), 400
+            limit = max_books_limit()
+            if limit and cart_qty_total(c) + 1 > limit:
+                return jsonify({"status": "error", "message": limit_message(limit)}), 400
             c[bid] = c.get(bid, 0) + 1
             msg = "تمت الإضافة للسلة بنجاح ✅"
         elif action == "remove":
@@ -332,6 +415,11 @@ def api_cart():
             if q <= 0:
                 c.pop(bid, None)
             else:
+                # بنحسب الباقي الأول عشان لو الكمية الجديدة عدّت الحد نرفض قبل ما نحفظ
+                others = cart_qty_total({k: v for k, v in c.items() if k != bid})
+                limit = max_books_limit()
+                if limit and others + q > limit:
+                    return jsonify({"status": "error", "message": limit_message(limit)}), 400
                 c[bid] = q
             msg = "تم التحديث"
         else:
@@ -343,6 +431,67 @@ def api_cart():
 
     items, subtotal, ship = cart_contents()
     return jsonify({"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship})
+
+OFFERS_PER_PAGE = 6
+OFFERS_SORTS = {
+    "discount-desc": [("discount", -1), ("_id", -1)],
+    "featured": [("featured", -1), ("discount", -1), ("_id", -1)],
+    "price-asc": [("price", 1), ("_id", -1)],
+    "price-desc": [("price", -1), ("_id", -1)],
+}
+
+@app.route("/api/offers")
+def api_offers():
+    """العروض: الفلترة والترتيب والترقيم كله في الاستعلام، وبنرجّع صفحة واحدة بس.
+
+    مش بنقرا الوصف ولا صورة الغلاف (base64) — بس الحقول اللي الكارت محتاجها.
+    """
+    try:
+        min_disc = int(float(request.args.get("min_discount", 0) or 0))
+    except (TypeError, ValueError):
+        min_disc = 0
+    min_disc = max(0, min(100, min_disc))
+
+    sort_key = request.args.get("sort", "discount-desc")
+    order = OFFERS_SORTS.get(sort_key) or OFFERS_SORTS["discount-desc"]
+
+    try:
+        page = int(request.args.get("page", 1) or 1)
+    except (TypeError, ValueError):
+        page = 1
+    page = max(1, page)
+
+    # الخصم لازم يكون أكبر من صفر، ولو العميل اختار نسبة معينة بنفلتر بيها
+    query = {"discount": {"$gt": 0}} if min_disc <= 0 else {"discount": {"$gte": min_disc}}
+
+    try:
+        total = db().books.count_documents(query)
+        pages = max(1, -(-total // OFFERS_PER_PAGE))
+        page = min(page, pages)
+        cursor = (
+            db().books.aggregate([
+                {"$match": query},
+                {"$sort": dict(order)},
+                {"$skip": (page - 1) * OFFERS_PER_PAGE},
+                {"$limit": OFFERS_PER_PAGE},
+                {"$project": {
+                    "title": 1, "teacher": 1, "grade": 1, "subject": 1,
+                    "price": 1, "old_price": 1, "discount": 1, "stock": 1, "featured": 1,
+                    "has_image": {"$gt": [{"$ifNull": ["$image", ""]}, ""]},
+                }},
+            ])
+        )
+        items = [public_book(b) for b in cursor]
+    except Exception:
+        return jsonify({"status": "error", "message": "مش قادر أجيب العروض دلوقتي"}), 500
+
+    resp = jsonify({
+        "status": "ok", "total": total, "page": page, "pages": pages,
+        "per_page": OFFERS_PER_PAGE, "min_discount": min_disc, "sort": sort_key,
+        "items": items,
+    })
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
 
 @app.route("/api/checkout-data")
 def api_checkout_data():
@@ -380,6 +529,11 @@ def api_do_checkout():
     items, subtotal, ship = cart_contents()
     if not items:
         return jsonify({"status": "error", "message": "السلة فارغة"}), 400
+
+    # الحد الأقصى لعدد الكتب — نفس الرقم اللي في السلة والإعدادات
+    limit = max_books_limit()
+    if limit and sum(int(it["qty"]) for it in items) > limit:
+        return jsonify({"status": "error", "message": limit_message(limit)}), 400
 
     order_items = [{
         "book_id": it["id"],
@@ -847,6 +1001,94 @@ def order_done(code):
     o = fix_id(o)
     return render_template("A.store(order-success).html", order=o, created=cairo_time(o.get("created_at", 0)))
 
+# ---- حالة الطلب للعميل (جرس الإشعارات) ----
+# العميل بيعرف طلبه بالكود اللي معاه، ومفيش أي بيانات شخصية بتطلع من هنا.
+ORDER_STATUS_HINTS = {
+    "جديد": "طلبك وصلنا وهو في انتظار المراجعة.",
+    "مؤكد": "تم تأكيد طلبك وهنبدأ نجهزه ليك.",
+    "تم الشحن": "طلبك اتشحن وهو في الطريق ليك.",
+    "تم التسليم": "طلبك اتسلم. شكراً ليك.",
+    "ملغي": "الطلب ده اتلغى. لو مش متوقع كده كلمنا على واتساب.",
+}
+PAY_STATUS_HINTS = {
+    "في انتظار التأكيد": "الدفع لسه في انتظار التأكيد.",
+    "مدفوع": "تم تأكيد الدفع.",
+    "فشل": "الدفع فشل. لو المبلغ اتخصم منك كلمنا على واتساب.",
+}
+
+BELL_MAX_CODES = 8   # نفس الحد اللي الجرس بيحفظه على الجهاز
+
+def _bell_codes(raw):
+    """بينضّف أكواد الطلبات اللي جاية من المتصفح وبيشيل المكرر."""
+    out = []
+    for c in str(raw or "").split(","):
+        c = c.strip().upper()[:12]
+        if c and c not in out:
+            out.append(c)
+        if len(out) >= BELL_MAX_CODES:
+            break
+    return out
+
+@app.route("/api/orders/status")
+def api_orders_status():
+    """حالة كل طلبات العميل في طلب واحد صغير.
+
+    بيرجع كود الطلب وحالته وحالة الدفع بس — مفيش اسم ولا موبايل ولا عنوان،
+    ومفيش أي بيانات زيادة عن اللي العدّاد واللوحة محتاجينه.
+    استعلام واحد على فهرس code، والرد أصغر من 100 بايت للطلب الواحد.
+    """
+    codes = _bell_codes(request.args.get("codes", ""))
+    if not codes:
+        resp = jsonify({"status": "ok", "orders": []})
+        resp.headers["Cache-Control"] = "no-store, max-age=0"
+        return resp
+
+    try:
+        found = {}
+        for d in db().orders.find(
+            {"code": {"$in": codes}},
+            {"code": 1, "status": 1, "payment_status": 1},
+        ):
+            found[d.get("code")] = d
+    except Exception:
+        return jsonify({"status": "error", "message": "مش قادر أقرا حالة الطلبات"}), 500
+
+    orders = []
+    for c in codes:
+        d = found.get(c)
+        if not d:
+            orders.append({"code": c, "missing": 1})
+        else:
+            orders.append({
+                "code": c,
+                "status": d.get("status") or "جديد",
+                "pay": d.get("payment_status") or "",
+            })
+
+    resp = jsonify({"status": "ok", "orders": orders})
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
+
+@app.route("/api/order/<code>")
+def api_order_status(code):
+    """نسخة الطلب الواحد — سايبينها عشان أي تاب فاتح بالجرس القديم يفضل شغال.
+
+    بترجع نفس بيانات /api/orders/status لطلب واحد بشكلها القديم.
+    """
+    c = (code or "").strip().upper()
+    o = db().orders.find_one({"code": c}, {"code": 1, "status": 1, "payment_status": 1})
+    if not o:
+        return jsonify({"status": "error", "message": "الطلب مش موجود"}), 404
+    st = o.get("status") or "جديد"
+    pay = o.get("payment_status") or ""
+    resp = jsonify({
+        "status": "ok", "code": o.get("code") or c,
+        "order_status": st, "order_hint": ORDER_STATUS_HINTS.get(st, ""),
+        "payment_status": pay, "payment_hint": PAY_STATUS_HINTS.get(pay, ""),
+    })
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
+
 # ---- لوحة الإدارة ----
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
@@ -939,10 +1181,18 @@ def api_save_book(bid=None):
         encoded = base64.b64encode(file.read()).decode('utf-8')
         img = f"data:{file.content_type};base64,{encoded}"
 
+    # نسبة الخصم: رقم من 0 لـ 100، وأي قيمة غلط بتتحول لصفر
+    try:
+        discount = float(f.get("discount") or 0)
+    except (TypeError, ValueError):
+        discount = 0.0
+    discount = max(0.0, min(100.0, discount))
+
     book = {
         "title": f["title"], "teacher": f["teacher"], "grade": f["grade"], "subject": f["subject"],
         "price": float(f["price"]), "stock": int(f["stock"]), "description": f.get("description", ""),
-        "featured": 1 if f.get("featured") == "1" else 0
+        "featured": 1 if f.get("featured") == "1" else 0,
+        "discount": discount
     }
     if f.get("old_price"):
         book["old_price"] = float(f.get("old_price"))
@@ -1013,6 +1263,8 @@ def api_update_order(code):
     updates = {
         "status": new_status,
         "payment_status": data.get("payment_status", o.get("payment_status")),
+        # وقت آخر تغيير: جرس العميل بيعتمد عليه عشان يعرف إن في تحديث جديد
+        "updated_at": time.time(),
     }
 
     items = o.get("items") or []
@@ -1081,6 +1333,13 @@ def api_update_settings():
         # توبيك ntfy بيتخزن نضيف لو سليم (لو حط اللينك الكامل بناخد اسم التوبيك بس)
         if k == "notify_ntfy_topic" and val:
             val = ntfy_topic(val) or val
+        # الحد الأقصى للكتب: رقم صحيح من 1 لـ 99، وأي حاجة غلط بترجع للافتراضي
+        if k == "max_books_per_order":
+            try:
+                n = int(float(val))
+            except (TypeError, ValueError):
+                n = MAX_BOOKS_DEFAULT
+            val = str(n if 1 <= n <= 99 else MAX_BOOKS_DEFAULT)
         db().settings.update_one({"_id": k}, {"$set": {"value": val}}, upsert=True)
     cache_clear("settings")
     # بنرجّع اللي اتخزن فعلاً، مش رسالة نجاح وخلاص

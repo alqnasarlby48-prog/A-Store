@@ -87,6 +87,10 @@
             <label for="bookOldPrice">السعر قبل الخصم (اختياري)</label>
             <input class="a-input" type="number" step="0.01" id="bookOldPrice" placeholder="مثال: 300" />
           </div>
+          <div class="a-field">
+            <label for="bookDiscount">الخصم % (0 = مش في العروض)</label>
+            <input class="a-input" type="number" step="1" min="0" max="100" id="bookDiscount" value="0" placeholder="مثال: 20" />
+          </div>
           <div class="a-field a-field--full">
             <label for="bookDescription">الوصف</label>
             <textarea class="a-textarea" id="bookDescription" rows="4" placeholder="تفاصيل إضافية عن الكتاب…"></textarea>

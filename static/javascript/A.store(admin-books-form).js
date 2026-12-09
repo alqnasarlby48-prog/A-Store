@@ -28,6 +28,7 @@
           set("bookTitle", b.title); set("bookTeacher", b.teacher); set("bookGrade", b.grade);
           set("bookSubject", b.subject); set("bookPrice", b.price); set("bookOldPrice", b.old_price);
           set("bookStock", b.stock); set("bookDescription", b.description);
+          set("bookDiscount", b.discount === undefined || b.discount === null ? 0 : b.discount);
           var feat = $("bookFeatured");
           if (feat) feat.checked = String(b.featured) === "1";
           if (preview && b.id) preview.innerHTML = '<img src="/img/' + b.id + '" alt="" onerror="this.remove()" />';
@@ -46,7 +47,7 @@
       submitBtn.textContent = "بيتحفظ…";
 
       var fd = new FormData();
-      ["title", "teacher", "grade", "subject", "price", "stock", "description"].forEach(function (k) {
+      ["title", "teacher", "grade", "subject", "price", "stock", "description", "discount"].forEach(function (k) {
         var input = $("book" + k.charAt(0).toUpperCase() + k.slice(1));
         if (input) fd.append(k, input.value);
       });

@@ -29,10 +29,13 @@ async function addToCart(id) {
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfMeta.content }, 
         body: JSON.stringify({ action: 'add', book_id: id }) 
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
-        const data = await res.json();
         alert(data.message || "تمت الإضافة بنجاح!");
-    } else { alert("حدث خطأ في السيرفر"); }
+    } else {
+        // رسالة السيرفر زي ما هي (مثلاً الحد الأقصى لعدد الكتب)
+        alert(data.message || "حدث خطأ في السيرفر");
+    }
   } catch (e) { alert("مشكلة في الاتصال بالسيرفر"); }
 }
 document.addEventListener("DOMContentLoaded", () => { 

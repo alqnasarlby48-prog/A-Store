@@ -136,7 +136,7 @@
   function renderNotify(s) {
     var n = s.notifications || {};
     var hint = $("notifyHint");
-    if (n.telegram_ready || n.whatsapp_ready || n.ntfy_ready) { hint.hidden = true; return; }
+    if (n.telegram_ready || n.whatsapp_ready) { hint.hidden = true; return; }
     hint.hidden = false;
     hint.innerHTML = "<span>إشعارات الطلبات مش متظبطة لسه، يعني مش هيوصلك أي رسالة لما حد يطلب. " +
       '<a href="/admin/settings">ظبطها من الإعدادات</a></span>';

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>A Store | العروض</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(books).css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(offers).css') }}" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
+  </head>
+  <body>
+    <header class="main-header">
+      <div class="header-container">
+        <div class="logo-box">
+          <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
+          <h1 class="title">A STORE</h1>
+        </div>
+        <div class="header-actions">
+          <nav class="nav-menu">
+            <ul>
+              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
+              <li><a href="{{ url_for('books') }}">الكتب</a></li>
+              <li><a href="{{ url_for('offers') }}">العروض</a></li>
+              <li><a href="{{ url_for('cart') }}">السلة</a></li>
+            </ul>
+          </nav>
+          <div class="bell-wrap" id="orderBell">
+            <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span class="bell-badge" id="bellBadge" hidden></span>
+            </button>
+            <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
+              <div class="bell-head">
+                <span class="bell-title">تحديثات طلباتك</span>
+                <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
+                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="bell-body" id="bellBody">
+                <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
+              </div>
+              <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="books-page-section">
+      <h2 class="page-title">العروض</h2>
+      <p class="offers-sub">الكتب اللي عليها خصم دلوقتي — السعر المشطوب هو سعرها قبل الخصم.</p>
+
+      <div class="filter-bar offers-bar">
+        <span class="discount-label">نسبة الخصم:</span>
+        <button type="button" class="disc-pill is-active" data-min="0">كل الخصومات</button>
+        <button type="button" class="disc-pill" data-min="15">15% فأكثر</button>
+        <button type="button" class="disc-pill" data-min="25">25% فأكثر</button>
+        <button type="button" class="disc-pill" data-min="30">30% فأكثر</button>
+      </div>
+
+      <div class="offers-toolbar">
+        <div class="offers-count" id="offersCount"></div>
+        <div class="sort-box">
+          <label for="offersSort">ترتيب:</label>
+          <select id="offersSort" class="filter-select">
+            <option value="discount-desc">الأعلى خصماً</option>
+            <option value="featured">المميزة أولاً</option>
+            <option value="price-asc">السعر: من الأقل للأعلى</option>
+            <option value="price-desc">السعر: من الأعلى للأقل</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="books-container" id="offersContainer"></div>
+
+      <div class="offers-empty" id="offersEmpty" hidden>
+        <h3>مفيش عروض مطابقة للفلتر ده دلوقتي</h3>
+        <p>جرّب تنزّل نسبة الخصم أو ارجع لكل الخصومات.</p>
+        <button type="button" class="filter-btn" id="offersReset">إعادة ضبط الفلاتر</button>
+      </div>
+
+      <nav class="offers-pagination" id="offersPagination" aria-label="ترقيم صفحات العروض" hidden>
+        <button type="button" class="page-btn" id="offersPrev">السابق</button>
+        <div class="page-numbers" id="offersPages"></div>
+        <button type="button" class="page-btn" id="offersNext">التالي</button>
+      </nav>
+    </main>
+
+    <footer class="main-footer">
+      <div class="footer-box">
+        <div class="footer-col brand-col">
+          <h3>A STORE</h3>
+          <p>موقع متخصص لبيع كتب أشهر المدرسين الأونلاين.</p>
+          <p class="location-badge">محافظة الفيوم - مركز طامية</p>
+        </div>
+        <div class="footer-col links-col">
+          <h4>روابط سريعة</h4>
+          <ul>
+            <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
+            <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
+            <li><a href="{{ url_for('offers') }}">العروض</a></li>
+            <li><a href="{{ url_for('cart') }}">السلة</a></li>
+          </ul>
+        </div>
+        <div class="footer-col social-col">
+          <h4>تابعنا وتواصل معنا</h4>
+          <div class="social-icons">
+            <a href="https://whatsapp.com/channel/0029VbEEkp5HAdNXmYvKUC2y" target="_blank"><i class="fa-brands fa-whatsapp"></i></a>
+            <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
+          </div>
+          <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
+          <p class="copyright">Abdulrahman and Omar</p>
+        </div>
+      </div>
+    </footer>
+    <script src="{{ url_for('static', filename='javascript/A.store(offers).js') }}"></script>
+    <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
+  </body>
+</html>

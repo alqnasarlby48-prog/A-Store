@@ -7,6 +7,7 @@
     <title>إتمام الطلب | A Store</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(checkout).css') }}" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/A.store(bell).css') }}" />
   </head>
   <body>
     <header class="main-header">
@@ -15,19 +16,43 @@
           <img src="{{ url_for('static', filename='pic/WhatsApp Image 2026-12-03 at 4.13.04 PM.jpeg') }}" alt="اللوجو" />
           <h1 class="title">A STORE</h1>
         </div>
-        <nav class="nav-menu">
-          <ul>
-            <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
-            <li><a href="{{ url_for('books') }}">الكتب</a></li>
-            <li><a href="{{ url_for('cart') }}">السلة</a></li>
-          </ul>
-        </nav>
+        <div class="header-actions">
+          <nav class="nav-menu">
+            <ul>
+              <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
+              <li><a href="{{ url_for('books') }}">الكتب</a></li>
+              <li><a href="{{ url_for('offers') }}">العروض</a></li>
+              <li><a href="{{ url_for('cart') }}">السلة</a></li>
+            </ul>
+          </nav>
+          <div class="bell-wrap" id="orderBell">
+            <button type="button" class="bell-btn" id="bellBtn" aria-label="تحديثات طلباتك" aria-expanded="false" aria-controls="bellPanel">
+              <i class="fa-solid fa-bell" aria-hidden="true"></i>
+              <span class="bell-badge" id="bellBadge" hidden></span>
+            </button>
+            <div class="bell-panel" id="bellPanel" role="dialog" aria-label="تحديثات طلباتك" hidden>
+              <div class="bell-head">
+                <span class="bell-title">تحديثات طلباتك</span>
+                <button type="button" class="bell-refresh" id="bellRefresh" aria-label="تحديث الحالة">
+                  <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="bell-body" id="bellBody">
+                <p class="bell-empty">لسه مفيش طلبات على الجهاز ده.<br />أول ما تعمل طلب، تحديثاته هتظهر هنا.</p>
+              </div>
+              <div class="bell-foot" id="bellFoot">الطلبات بتتحدّث لوحدها كل دقيقة</div>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
     <main class="checkout-section">
       <h2 class="page-title">إتمام الطلب</h2>
-      <div class="notice-box">الحد الأقصى كتابين إجمالاً في الطلب الواحد.</div>
+      <div class="notice-box">
+        التوصيل متاح في مدينة طامية بس.
+        {% if max_books %}<br />الحد الأقصى {{ books_phrase(max_books) }} إجمالاً في الطلب الواحد.{% endif %}
+      </div>
       <form id="checkoutForm" class="checkout-form">
         <div class="form-group">
           <label for="fullName">الاسم بالكامل *</label>
@@ -38,8 +63,14 @@
           <input type="tel" id="phone" required placeholder="01xxxxxxxxx" pattern="^01[0-9]{9}$" />
         </div>
         <div class="form-group">
-          <label for="governorate">المحافظة *</label>
-          <input type="text" id="governorate" required placeholder="الفيوم" />
+          <label for="governorate">منطقة التوصيل *</label>
+          {# التوصيل في مدينة طامية بس. لو التوصيل اتوسّع، ضيف المحافظة الجديدة في السطر اللي تحت. #}
+          {% set delivery_areas = ['طامية'] %}
+          <select id="governorate" name="governorate" required>
+            {% for area in delivery_areas %}
+            <option value="{{ area }}" {% if loop.first %}selected{% endif %}>{{ area }}</option>
+            {% endfor %}
+          </select>
         </div>
         <div class="form-group">
           <label for="address">العنوان بالتفصيل *</label>
@@ -69,14 +100,13 @@
             <label for="transactionId">رقم العملية / أو الرقم ال انت حولت منو كامل *</label>
             <input type="text" id="transactionId" placeholder="مثال: 4829 أو رقم الموبايل" />
           </div>
-        
-
         </div>
         <div class="order-summary-mini">
           <div>المجموع: <span id="subTotalDisplay">0</span> ج.م</div>
           <div>الشحن: <span id="shippingDisplay">60</span> ج.م</div>
           <div class="total-row">الإجمالي المطلوب: <span id="grandTotalDisplay">0</span> ج.م</div>
         </div>
+        <div class="form-error" id="checkoutError" role="alert" hidden></div>
         <button type="submit" class="submit-order-btn" id="submitOrderBtn"><i class="fa-solid fa-check-circle"></i> تأكيد وإرسال الطلب</button>
       </form>
     </main>
@@ -93,6 +123,7 @@
           <ul>
             <li><a href="{{ url_for('home') }}">الرئيسية</a></li>
             <li><a href="{{ url_for('books') }}">الكتب المتاحة</a></li>
+            <li><a href="{{ url_for('offers') }}">العروض</a></li>
             <li><a href="{{ url_for('cart') }}">السلة</a></li>
           </ul>
         </div>
@@ -103,9 +134,11 @@
             <a href="https://www.facebook.com/share/1Chhz4pbWv/" target="_blank"><i class="fa-brands fa-facebook-f"></i></a>
           </div>
           <p class="copyright">جميع الحقوق محفوظة &copy; A STORE 2026</p>
+          <p class="copyright">Abdulrahman and Omar</p>
         </div>
       </div>
     </footer>
     <script src="{{ url_for('static', filename='javascript/A.store(checkout).js') }}"></script>
+    <script src="{{ url_for('static', filename='javascript/A.store(bell).js') }}"></script>
   </body>
 </html>

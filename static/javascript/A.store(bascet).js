@@ -40,13 +40,18 @@ async function fetchCart() {
 
 async function removeItem(id) {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-    await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'remove', book_id: id }) });
+    const res = await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'remove', book_id: id }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) alert(data.message || "مش قادر أحذف الكتاب. جرب تاني.");
     fetchCart();
 }
 
 async function updateQty(id, qty) {
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-    await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'set', book_id: id, qty: parseInt(qty) }) });
+    const res = await fetch('/api/cart', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken }, body: JSON.stringify({ action: 'set', book_id: id, qty: parseInt(qty) }) });
+    const data = await res.json().catch(() => ({}));
+    // لو الكمية عدّت الحد الأقصى، السيرفر بيرفض وبيقول السبب — بنعرضه زي ما هو
+    if (!res.ok) alert(data.message || "مش قادر أعدّل الكمية. جرب تاني.");
     fetchCart();
 }
 
