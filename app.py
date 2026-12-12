@@ -7,11 +7,16 @@ from pymongo import MongoClient
 from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
 from bson.objectid import ObjectId
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # تحميل متغيرات البيئة (للتشغيل المحلي)
 load_dotenv()
 
 app = Flask(__name__)
+# البروكسي بتاع الاستضافة بيوقّف الـTLS وبيبعتها في X-Forwarded-Proto،
+# فبنسيبه يعرّفنا إن الطلب https (عشان الكوكيز تطلع Secure والـHSTS يتبعت).
+# ملحوظة: x_for مش مستخدمة هنا — عناوين الزوار بتتقرأ في client_ip().
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
 if not SECRET_KEY:
@@ -21,12 +26,35 @@ app.secret_key = SECRET_KEY
 
 # إعدادات الحماية والكوكيز
 app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
+
+# صور أغلفة الكتب: أنواع مسموحة وحجم أقصى.
+# نوع الملف بييجي من المتصفح، فأي حد يقدر يدّعي إنه صورة. عشان كده بنقبل
+# الأنواع دي بس، وبنسيبها تتخدم بنفس النوع — ومفيش SVG لأنه ممكن يشيل سكربت.
+ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
+MAX_IMAGE_BYTES = 2 * 1024 * 1024
+# جلسة الإدارة بتنتهي بعد المدة دي حتى لو المتصفح فاتح
+ADMIN_SESSION_HOURS = int(os.environ.get("ADMIN_SESSION_HOURS", "12"))
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 # ⚠️ لو بتشغل الموقع على http (لوكال أو IP بتاع الشبكة) سيبها 0،
 # لو شغال على https حط SESSION_COOKIE_SECURE=1 في البيئة.
 # لما تكون 1 على http، المتصفح بيرفض يحفظ كوكي الجلسة، والسلة بتفضل فاضية.
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "0") == "1"
+
+@app.before_request
+def secure_cookie_policy():
+    """كوكي الجلسة لازم تطلع Secure على https.
+
+    Flask بيكتب كوكي الجلسة بعد ما كل الـafter_request تخلص، فإضافة Secure هناك
+    مش بتوصلها. عشان كده بنحدد السياسة هنا في config قبل نهاية الطلب.
+    لو SESSION_COOKIE_SECURE متحدد في البيئة (0 أو 1) بنمشي عليه، وإلا بنتبع الطلب.
+    """
+    forced = (os.environ.get("SESSION_COOKIE_SECURE") or "").strip()
+    if forced in ("0", "1"):
+        app.config["SESSION_COOKIE_SECURE"] = forced == "1"
+    else:
+        app.config["SESSION_COOKIE_SECURE"] = bool(request.is_secure)
+
 
 # رابط الداتابيز (بيقرا من البيئة الأول)
 # ⚠️ كل الإعدادات الحساسة من البيئة بس، ومفيش أي قيمة افتراضية في الكود.
@@ -299,24 +327,59 @@ def _norm_ip(v):
 def client_ip():
     """IP الزائر الحقيقي ورا بروكسي الاستضافة.
 
-    الترتيب: CF-Connecting-IP بتاع Cloudflare (البروكسي بيلغي اللي الزائر بيبعته)،
-    وبعده X-Forwarded-For من اليمين للشمال (اللي على اليمين هو اللي البروكسي بتاعنا
-    ضافه، فمينفعش الزائر يزوّره)، وبعده X-Real-IP، وأخيراً remote_addr.
+    القاعدة: بنقرا X-Forwarded-For من اليمين للشمال، وأول IP عام بنلاقيه هو الزائر،
+    لأن اللي على اليمين هو اللي البروكسي بتاعنا ضافه بنفسه فمينفعش الزائر يزوّره.
+
+    ⚠️ ممنوع نثق في CF-Connecting-IP ولا X-Real-IP: الاتنين الزائر بيقدر يبعتهم
+    بنفسه، والبروكسي بيسيبهم زي ما هما. زمان كان CF-Connecting-IP بيتقرا الأول،
+    وده كان بيخلي أي حد يلف على قفل الدخول للوحة الإدارة ويجرّب باسوردات بلا حد.
+    لو الموقع اتحط ورا Cloudflare فعلاً، حدد TRUST_CF_HEADER=1 في البيئة.
     """
-    cf = (request.headers.get("CF-Connecting-IP") or "").strip()
-    if _valid_ip(cf):
-        return _norm_ip(cf)
+    if os.environ.get("TRUST_CF_HEADER") == "1":
+        cf = (request.headers.get("CF-Connecting-IP") or "").strip()
+        if _valid_ip(cf):
+            return _norm_ip(cf)
     chain = [p.strip() for p in (request.headers.get("X-Forwarded-For") or "").split(",") if p.strip()]
     for cand in reversed(chain[-10:]):
         if _valid_ip(cand) and _public_ip(cand):
             return _norm_ip(cand)
-    real = (request.headers.get("X-Real-IP") or "").strip()
-    if _valid_ip(real):
-        return _norm_ip(real)
     if chain and _valid_ip(chain[-1]):
         return _norm_ip(chain[-1])
     remote = (request.remote_addr or "").strip()
     return _norm_ip(remote) if _valid_ip(remote) else remote
+
+# ---- حد لطلبات البحث بكود الطلب ----
+# كود الطلب هو المفتاح الوحيد للطلب، فمنع التخمين السريع بيمنع أي حد يجرّب أكواد
+# بالجملة على صفحة الطلب أو على /api/order. الحد سخي عشان العميل الحقيقي ميتأثرش.
+LOOKUP_WINDOW = 60
+LOOKUP_LIMIT = int(os.environ.get("LOOKUP_LIMIT", "60"))   # بحث في الدقيقة من نفس الـIP
+_lookup_hits = {}
+_lookup_lock = threading.Lock()
+
+def lookup_throttled():
+    """True لو الـIP ده عدّى حد البحث بالكود في الدقيقة الأخيرة."""
+    if LOOKUP_LIMIT <= 0:
+        return False
+    ip = client_ip()
+    if not ip:
+        return False
+    now = time.time()
+    cut = now - LOOKUP_WINDOW
+    with _lookup_lock:
+        hits = _lookup_hits.setdefault(ip, [])
+        drop = 0
+        for t in hits:
+            if t >= cut:
+                break
+            drop += 1
+        if drop:
+            del hits[:drop]
+        hits.append(now)
+        over = len(hits) > LOOKUP_LIMIT
+        if len(_lookup_hits) > 5000:
+            for k in [k for k, v in _lookup_hits.items() if not v or v[-1] < cut]:
+                _lookup_hits.pop(k, None)
+    return over
 
 # ---- حماية الموقع كله من الفلود (كلاودفلير بتاعتنا جوه التطبيق) ----
 # العد في الذاكرة (dict) وبيتنضف كل شوية: مفيش أي كتابة في الداتابيز على الطلب العادي،
@@ -818,6 +881,14 @@ def admin_required(f):
     def w(*a, **k):
         if not session.get("admin"):
             return redirect(url_for("admin_login", next=request.path))
+        # جلسة الإدارة ليها عمر أقصى، عشان لو المتصفح سايبه مفتوح ما يفضلش مفتوح للأبد
+        started = float(session.get("admin_at") or 0)
+        if not started:
+            session["admin_at"] = time.time()
+        elif time.time() - started > ADMIN_SESSION_HOURS * 3600:
+            session.pop("admin", None)
+            session.pop("admin_at", None)
+            return redirect(url_for("admin_login", next=request.path))
         return f(*a, **k)
     return w
 
@@ -1076,7 +1147,10 @@ def book_image(bid):
         return redirect(data)
     try:
         header, b64 = str(data).split(",", 1)
-        mime = header[5:].split(";")[0] or "image/jpeg"
+        mime = (header[5:].split(";")[0] or "image/jpeg").strip().lower()
+        # نفس القاعدة وقت العرض: مفيش خدمة لأي نوع غير مسموح (مثل SVG)
+        if mime not in ALLOWED_IMAGE_TYPES:
+            mime = "application/octet-stream"
         raw = base64.b64decode(b64)
     except Exception:
         abort(404)
@@ -1156,7 +1230,10 @@ def api_cart():
         return jsonify({"status": "ok", "message": msg}), 200
 
     items, subtotal, ship = cart_contents()
-    return jsonify({"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship})
+    resp = jsonify({"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship})
+    # الرد ده فيه سلة العميل نفسه: ممنوع يتكاش في بروكسي مشترك أو متصفح مشترك
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
 
 OFFERS_PER_PAGE = 6
 OFFERS_SORTS = {
@@ -1222,11 +1299,23 @@ def api_offers():
 @app.route("/api/checkout-data")
 def api_checkout_data():
     items, subtotal, ship = cart_contents()
-    return jsonify({
+    st = settings() or {}
+    public = {
+        "store_name": st.get("store_name", ""),
+        "instapay_address": st.get("instapay_address", ""),
+        "vodafone_number": st.get("vodafone_number", ""),
+        "free_shipping_over": st.get("free_shipping_over", "0.0"),
+        "shipping": st.get("shipping", "0"),
+        "max_books_per_order": st.get("max_books_per_order", ""),
+    }
+    resp = jsonify({
         "cart": {"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship},
-        "settings": settings(),
+        "settings": public,
         "pay_methods": enabled_pay_methods(),
     })
+    # الرد ده فيه سلة العميل: ممنوع يتكاش في بروكسي مشترك
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
 
 @app.route("/checkout", methods=["POST"])
 def api_do_checkout():
@@ -1304,7 +1393,7 @@ def api_do_checkout():
             }), 400
         done.append(it)
 
-    code = "K" + secrets.token_hex(3).upper()
+    code = "K" + secrets.token_hex(5).upper()
     order = {
         "code": code, "name": name, "phone": phone,
         "governorate": governorate, "address": address,
@@ -1741,11 +1830,18 @@ def notify_order_async(order):
 
 @app.route("/order/<code>")
 def order_done(code):
+    if lookup_throttled():
+        return ("<html dir='rtl'><body style='background:#0b0f14;color:#fff;font-family:sans-serif;"
+                "text-align:center;padding:60px'><h2>محاولات كتير</h2>"
+                "<p>جرّب تفتح رابط الطلب تاني بعد دقيقة.</p></body></html>", 429)
     o = db().orders.find_one({"code": code})
     if not o:
         abort(404)
     o = fix_id(o)
-    return render_template("A.store(order-success).html", order=o, created=cairo_time(o.get("created_at", 0)))
+    resp = app.make_response(render_template("A.store(order-success).html", order=o,
+                                             created=cairo_time(o.get("created_at", 0))))
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
 
 # ---- حالة الطلب للعميل (جرس الإشعارات) ----
 # العميل بيعرف طلبه بالكود اللي معاه، ومفيش أي بيانات شخصية بتطلع من هنا.
@@ -1788,6 +1884,8 @@ def api_orders_status():
         resp = jsonify({"status": "ok", "orders": []})
         resp.headers["Cache-Control"] = "no-store, max-age=0"
         return resp
+    if lookup_throttled():
+        return jsonify({"status": "error", "message": "محاولات كتير، جرّب بعد شوية"}), 429
 
     try:
         found = {}
@@ -1822,6 +1920,8 @@ def api_order_status(code):
     بترجع نفس بيانات /api/orders/status لطلب واحد بشكلها القديم.
     """
     c = (code or "").strip().upper()
+    if lookup_throttled():
+        return jsonify({"status": "error", "message": "محاولات كتير، جرّب بعد شوية"}), 429
     o = db().orders.find_one({"code": c}, {"code": 1, "status": 1, "payment_status": 1})
     if not o:
         return jsonify({"status": "error", "message": "الطلب مش موجود"}), 404
@@ -1892,6 +1992,7 @@ def admin_login():
             if ok_user and ok_pass:
                 _login_fail_clear(ip)
                 session["admin"] = True
+                session["admin_at"] = time.time()
                 session.permanent = False
                 return redirect(url_for("admin_home"))
             _login_fail_add(ip)
@@ -1975,8 +2076,15 @@ def api_save_book(bid=None):
     img = None
     file = request.files.get("image")
     if file and file.filename:
-        encoded = base64.b64encode(file.read()).decode('utf-8')
-        img = f"data:{file.content_type};base64,{encoded}"
+        ctype = (file.content_type or "").split(";")[0].strip().lower()
+        if ctype not in ALLOWED_IMAGE_TYPES:
+            return jsonify({"status": "error",
+                            "message": "الملف لازم يكون صورة PNG أو JPG أو WEBP أو GIF"}), 400
+        raw = file.read(MAX_IMAGE_BYTES + 1)
+        if len(raw) > MAX_IMAGE_BYTES:
+            return jsonify({"status": "error", "message": "حجم الصورة أكبر من ٢ ميجا"}), 400
+        encoded = base64.b64encode(raw).decode('utf-8')
+        img = f"data:{ctype};base64,{encoded}"
 
     # نسبة الخصم: رقم من 0 لـ 100، وأي قيمة غلط بتتحول لصفر
     try:
@@ -2061,6 +2169,8 @@ def api_delete_all_orders():
     بيرجع: عدد الطلبات اللي اتحذفت، واللي فاضل، وعدد النسخ اللي رجعت للمخزون.
     """
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
     typed = re.sub(r"\s+", " ", str(data.get("confirm") or "")).strip()
     if typed != DELETE_ALL_CONFIRM_WORD:
         return jsonify({
@@ -2151,6 +2261,8 @@ def api_delete_all_orders():
 @admin_required
 def api_update_order(code):
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
     o = db().orders.find_one({"code": code})
     if not o:
         return jsonify({"status": "error", "message": "الطلب مش موجود"}), 404
@@ -2197,6 +2309,8 @@ def api_get_settings():
 def api_test_notify():
     """زرار «رسالة تجريبية»: بيبعت رسالة بإعدادات الفورم الحالية قبل الحفظ كمان."""
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
     channel = str(data.get("channel") or "all").strip()
     s = notify_settings()
     for k in ("notify_wa_phone", "notify_wa_apikey", "notify_tg_token", "notify_tg_chatid",
@@ -2296,4 +2410,5 @@ if __name__ == "__main__":
         print("✅ متصل بقاعدة البيانات:", DB_NAME)
     except Exception as e:
         print("❌ مش قادر أوصل لقاعدة البيانات:", type(e).__name__, e)
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)), debug=True)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)),
+            debug=(os.environ.get("FLASK_DEBUG") == "1"))
