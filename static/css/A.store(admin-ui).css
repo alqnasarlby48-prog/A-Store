@@ -110,6 +110,16 @@ body {
   flex: 0 0 auto;
 }
 
+/* زرار الخروج: بقى فورم POST (مش لينك) وشكله زي ما هو بالحرف */
+.admin-logout {
+  display: inline-flex;
+  margin: 0;
+}
+
+.admin-logout .a-btn {
+  line-height: inherit;
+}
+
 /* ================= تبويبات الأقسام ================= */
 .admin-tabs {
   display: flex;
@@ -607,4 +617,127 @@ body {
   .a-grid--2, .a-grid--3, .a-grid--4 { grid-template-columns: minmax(0, 1fr); }
   .a-card { padding: 15px; border-radius: 15px; }
   .a-modal__actions { flex-direction: column-reverse; }
+}
+/* ============================================================
+   إضافات لوحة الإدارة: صورة التحويل، سجل الإشعارات، تحذير الأمان،
+   زرار تحميل طلبات أقدم، وحاسبة الخصم
+   ============================================================ */
+
+.proof-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.proof-box__title {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+  color: #cfd8dc;
+}
+
+.proof-box__link {
+  display: block;
+  max-width: 320px;
+}
+
+.proof-box__img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #000;
+}
+
+.proof-box__hint {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: #8fa3b0;
+}
+
+.proof-box__missing {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.8;
+  color: #ffc043;
+}
+
+.notify-hint--bad {
+  border-color: rgba(255, 95, 95, 0.4);
+  background: rgba(255, 95, 95, 0.08);
+  color: #ffd0d0;
+}
+
+.notify-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notify-log__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.82rem;
+}
+
+.notify-log__state {
+  flex: 0 0 auto;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.notify-log__state.is-ok {
+  background: rgba(46, 224, 106, 0.15);
+  color: #2ee06a;
+}
+
+.notify-log__state.is-bad {
+  background: rgba(255, 95, 95, 0.15);
+  color: #ff5f5f;
+}
+
+.notify-log__ch {
+  flex: 0 0 auto;
+  color: #cfd8dc;
+  font-weight: 700;
+}
+
+.notify-log__msg {
+  flex: 1 1 200px;
+  color: #8fa3b0;
+  overflow-wrap: anywhere;
+}
+
+.notify-log__at {
+  flex: 0 0 auto;
+  color: #55636f;
+}
+
+.orders-more {
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 40px;
+}
+
+.discount-preview {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.06);
+  color: #d7f9ff;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.a-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: #8fa3b0;
 }

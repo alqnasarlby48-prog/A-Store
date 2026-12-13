@@ -22,7 +22,10 @@
         </a>
         <div class="admin-topbar__actions">
           <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
-          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+          <form class="admin-logout" method="post" action="{{ url_for('admin_logout') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}" />
+            <button type="submit" class="a-btn a-btn--ghost a-btn--sm">خروج</button>
+          </form>
         </div>
       </div>
     </header>
@@ -109,6 +112,7 @@
           <div class="info-list">
             <div class="info-row"><span>الاسم</span><strong>{{ order.name }}</strong></div>
             <div class="info-row"><span>الموبايل</span><strong><a class="a-ltr" href="tel:{{ order.phone }}">{{ order.phone }}</a></strong></div>
+            {% if order.phone_alt %}<div class="info-row"><span>موبايل تاني</span><strong><a class="a-ltr" href="tel:{{ order.phone_alt }}">{{ order.phone_alt }}</a></strong></div>{% endif %}
             <div class="info-row"><span>المحافظة</span><strong>{{ order.governorate }}</strong></div>
             <div class="info-row"><span>العنوان</span><strong>{{ order.address }}</strong></div>
             {% if order.notes %}<div class="info-row"><span>ملاحظات</span><strong>{{ order.notes }}</strong></div>{% endif %}
@@ -122,6 +126,27 @@
             <div class="info-row"><span>رقم العملية</span><strong>{% if order.payment_ref %}<span class="a-ltr">{{ order.payment_ref }}</span>{% else %}—{% endif %}</strong></div>
             <div class="info-row"><span>حالة الدفع</span><strong>{{ order.payment_status }}</strong></div>
           </div>
+
+          {% if order.payment_method_key in ['vodafone', 'instapay'] %}
+          <div class="proof-box">
+            <h3 class="proof-box__title">صورة التحويل</h3>
+            {% if order.has_proof %}
+            <a
+              class="proof-box__link"
+              id="proofThumb"
+              href="{{ url_for('admin_order_proof', code=order.code) }}"
+              target="_blank"
+              rel="noopener"
+              aria-label="تكبير صورة التحويل"
+            >
+              <img class="proof-box__img" src="{{ url_for('admin_order_proof', code=order.code) }}" alt="صورة التحويل" loading="lazy" />
+            </a>
+            <p class="proof-box__hint">اضغط الصورة عشان تفتحها بالحجم الكامل · {{ order.proof_size_kb }} كيلوبايت</p>
+            {% else %}
+            <p class="proof-box__missing">مفيش صورة تحويل مرفوعة مع الطلب ده. لو العميل بعتها على واتساب، خزّنها برّه الموقع.</p>
+            {% endif %}
+          </div>
+          {% endif %}
         </section>
       </div>
     </div>
@@ -183,6 +208,14 @@
           <button type="button" class="a-btn a-btn--ghost" id="delCancel">إلغاء</button>
           <button type="button" class="a-btn a-btn--danger" id="delConfirm">أيوة، احذف الطلب</button>
         </div>
+      </div>
+    </div>
+
+    <!-- صورة التحويل بالحجم الكامل: بتتفتح فوق الصفحة وتتقفل بالضغط أو Esc -->
+    <div class="proof-lightbox" id="proofLightbox" hidden>
+      <div class="proof-lightbox__box" role="dialog" aria-modal="true" aria-label="صورة التحويل بالحجم الكامل">
+        <button type="button" class="proof-lightbox__close" id="proofLightboxClose" aria-label="إغلاق الصورة">✕</button>
+        <img class="proof-lightbox__img" id="proofLightboxImg" src="" alt="صورة التحويل بالحجم الكامل" />
       </div>
     </div>
 

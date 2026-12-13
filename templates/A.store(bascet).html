@@ -46,7 +46,7 @@
                   <span class="basket-item-tag">{{ it.subject }}</span>
                   <h3 class="basket-item-title">{{ it.title }}</h3>
                   <p class="basket-item-teacher">المدرس: {{ it.teacher }}</p>
-                  <span class="basket-item-unit">سعر النسخة: {{ money(it.price) }} ج.م</span>
+                  <span class="basket-item-unit">سعر النسخة: {{ money(it.price) }} ج.م{% if it.price_before and it.price_before > it.price %} <del class="basket-item-old">{{ money(it.price_before) }} ج.م</del>{% endif %}{% if it.discount %} <span class="basket-save-pill">-{{ it.discount }}%</span>{% endif %}</span>
                 </div>
                 <div class="basket-item-controls">
                   <div class="qty-stepper">
@@ -132,6 +132,10 @@
                 <span>المجموع الفرعي</span>
                 <strong id="subtotal-price">{{ money(subtotal) }} ج.م</strong>
               </div>
+              <div class="summary-row summary-saved" id="saved-row"{% if not saved %} hidden{% endif %}>
+                <span>وفّرت</span>
+                <strong id="saved-price">{{ money(saved or 0) }} ج.م</strong>
+              </div>
               <div class="summary-row">
                 <span>الشحن</span>
                 <strong id="delivery-price">{{ money(shipping) }} ج.م</strong>
@@ -189,6 +193,10 @@
               <span>سعر الكتب:</span>
               <strong id="modal-subtotal">0 ج.م</strong>
             </div>
+            <div class="snap-row" id="modal-saved-row" hidden>
+              <span>وفّرت:</span>
+              <strong id="modal-saved">0 ج.م</strong>
+            </div>
             <div class="snap-row">
               <span>مصاريف التوصيل:</span>
               <strong id="modal-shipping">0 ج.م</strong>
@@ -219,6 +227,7 @@
                   placeholder="01xxxxxxxxx"
                   required
                 />
+                <small class="field-note">اكتب رقم عليه واتساب، عشان نقدر نتواصل معاك بسرعة لو في أي استفسار عن الطلب.</small>
               </div>
 
               <div class="field-group">
@@ -228,6 +237,7 @@
                   id="buyer-phone-alt"
                   placeholder="01xxxxxxxxx"
                 />
+                <small class="field-note">لو الرقم ده عليه واتساب كمان اكتبه، عشان لو الأول مش متاح نلاقيك.</small>
               </div>
             </div>
 
@@ -236,7 +246,7 @@
               <input
                 type="text"
                 id="buyer-governorate"
-                value="الفيوم - مركز طامية"
+                value="{{ delivery_areas[0] }}"
                 readonly
                 aria-readonly="true"
                 class="locked-input"
@@ -285,6 +295,12 @@
                   placeholder="01xxxxxxxxx"
                 />
               </div>
+              <div class="field-group">
+                <label for="vodafone-proof">صورة التحويل <span class="req-star">*</span></label>
+                <input type="file" id="vodafone-proof" accept="image/jpeg,image/png,image/webp" />
+                <small class="field-note">ارفع سكرين شوت من فودافون كاش يبان فيه المبلغ والتاريخ. الصورة بتوصل للإدارة بس.</small>
+                <div class="proof-preview" id="vodafone-proof-preview" hidden></div>
+              </div>
             </div>
 
             <div id="instapay-box" class="payment-extra-box" hidden>
@@ -300,6 +316,12 @@
                   id="instapay-ref-number"
                   placeholder="أدخل رقم العملية بعد التحويل"
                 />
+              </div>
+              <div class="field-group">
+                <label for="instapay-proof">صورة التحويل <span class="req-star">*</span></label>
+                <input type="file" id="instapay-proof" accept="image/jpeg,image/png,image/webp" />
+                <small class="field-note">ارفع سكرين شوت من إنستا باي يبان فيه المبلغ والتاريخ. الصورة بتوصل للإدارة بس.</small>
+                <div class="proof-preview" id="instapay-proof-preview" hidden></div>
               </div>
             </div>
 

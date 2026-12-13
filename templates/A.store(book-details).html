@@ -39,8 +39,6 @@
             <h1 id="detail-title">{{ b.title }}</h1>
 
             <p class="author-line" id="detail-teacher">المدرس: {{ b.teacher }}</p>
-              <span class="rating-text" id="detail-rating-text"></span>
-            </div>
 
             <p class="book-summary" id="detail-description">{{ b.description }}</p>
 
@@ -52,7 +50,7 @@
               </div>
 
               <div class="actions-block">
-                <div class="qty-stepper">
+                <div class="qty-stepper" data-stock="{{ b.stock or 0 }}">
                   <button
                     type="button"
                     id="qty-minus"
@@ -127,7 +125,7 @@
                   <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
                 </svg>
                 <span class="spec-label">المتوفر</span>
-                <strong id="detail-stock-count">—</strong>
+                <strong id="detail-stock-count">{% if b.stock and b.stock > 0 %}{{ b.stock }} نسخة{% else %}خلص من المخزون{% endif %}</strong>
               </div>
             </div>
           </div>
@@ -135,4 +133,6 @@
       </div>
     </main>
 {% endblock %}
-{% block scripts %}{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='javascript/A.store(book-details).js') }}"></script>
+{% endblock %}

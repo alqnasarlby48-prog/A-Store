@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>{{ code }} — {{ title }} | A STORE</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&amp;display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #020408;
+        --card: #070b14;
+        --line: rgba(255, 255, 255, 0.08);
+        --text: #f8fafc;
+        --muted: #93a4b3;
+        --cyan: #00e5ff;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 0%, #06202a 0%, var(--bg) 60%);
+        color: var(--text);
+        font-family: "Cairo", Tahoma, sans-serif;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 520px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 34px 26px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      .code {
+        font-size: 3rem;
+        font-weight: 900;
+        color: var(--cyan);
+        line-height: 1;
+        margin-bottom: 10px;
+      }
+      h1 { font-size: 1.35rem; margin: 0 0 10px; }
+      p { color: var(--muted); line-height: 1.9; margin: 0 0 22px; font-size: 0.98rem; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+      a.btn {
+        display: inline-block;
+        padding: 12px 22px;
+        border-radius: 12px;
+        font-weight: 800;
+        text-decoration: none;
+        font-size: 0.95rem;
+      }
+      a.primary { background: var(--cyan); color: #001318; }
+      a.ghost { border: 1px solid var(--line); color: var(--text); }
+      .brand { margin-top: 24px; font-size: 0.8rem; color: #55636f; letter-spacing: 1px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="code">{{ code }}</div>
+      <h1>{{ title }}</h1>
+      <p>{{ msg }}</p>
+      <div class="actions">
+        <a class="btn primary" href="/">الرئيسية</a>
+        <a class="btn ghost" href="/books">الكتب المتاحة</a>
+        <a class="btn ghost" href="https://wa.me/{{ support }}" target="_blank" rel="noopener noreferrer">كلمنا واتساب</a>
+      </div>
+      <div class="brand">A STORE — {{ support_display }}</div>
+    </div>
+  </body>
+</html>

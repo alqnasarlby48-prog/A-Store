@@ -762,6 +762,37 @@ html:not(.light-theme) .clear-cart-btn {
   margin-top: 2px;
 }
 
+/* السعر القديم المشطوب وشارة الخصم — نفس شكل صفحة الكتاب وصفحة الكتب */
+.basket-item-old {
+  margin-inline-start: 5px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(244, 63, 94, 0.85);
+  text-decoration-thickness: 1.5px;
+  white-space: nowrap;
+}
+
+.basket-save-pill {
+  display: inline-block;
+  margin-inline-start: 9px;
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #ffffff;
+  padding: 1px 9px;
+  border-radius: 50px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  direction: ltr;
+  box-shadow: 0 4px 12px rgba(244, 63, 94, 0.28);
+}
+
+/* سطر «وفّرت» في ملخص الطلب */
+.summary-row.summary-saved span,
+.summary-row.summary-saved strong {
+  color: #34d399;
+}
+
 .basket-item-controls {
   display: flex;
   flex-direction: column;
@@ -1541,4 +1572,42 @@ html {
   .icon-buttons {
     gap: 4px;
   }
+}
+/* ============================================================
+   إضافات نافذة تأكيد الطلب: ملاحظة الواتساب وصورة التحويل
+   ============================================================ */
+
+.field-note {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  color: #93a4b3;
+}
+
+.proof-preview {
+  margin-top: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.proof-preview img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.field-group input[type="file"] {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.85rem;
 }

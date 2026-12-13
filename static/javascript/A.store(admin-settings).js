@@ -19,6 +19,7 @@
       ["shippingCost", "shipping"],
       ["freeShippingThreshold", "free_shipping_over"],
       ["maxBooksPerOrder", "max_books_per_order"],
+      ["deliveryAreas", "delivery_areas"],
       ["vodafoneNumber", "vodafone_number"],
       ["instapayAddress", "instapay_address"],
       ["tgToken", "notify_tg_token"],

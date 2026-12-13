@@ -142,6 +142,42 @@
       '<a href="/admin/settings">ظبطها من الإعدادات</a></span>';
   }
 
+  /* سجل الإشعارات: كان فشل إرسال الرسالة بيتبلع في لوج السيرفر ومحدش يشوفه */
+  function renderNotifyLog(s) {
+    var card = $("notifyLogCard"), box = $("notifyLogList");
+    if (!card || !box) return;
+    var rows = s.notify_log || [];
+    if (!rows.length) { card.hidden = true; return; }
+    card.hidden = false;
+    box.innerHTML = rows.map(function (r) {
+      return '<div class="notify-log__row">' +
+        '<span class="notify-log__state ' + (r.ok ? "is-ok" : "is-bad") + '">' +
+        (r.ok ? "تم الإرسال" : "فشل") + "</span>" +
+        '<span class="notify-log__ch">' + esc(r.channel) + "</span>" +
+        '<span class="notify-log__msg">' + esc(r.message || "") + "</span>" +
+        '<span class="notify-log__at">' + esc(r.at || "") + "</span>" +
+      "</div>";
+    }).join("");
+  }
+
+  /* تحذيرات إعدادات الأمان على السيرفر */
+  function renderSecurity(s) {
+    var box = $("securityBox");
+    if (!box) return;
+    var sec = s.security || {};
+    var warn = [];
+    if (!sec.secret_key) warn.push(sec.secret_key_generated
+      ? "SECRET_KEY مش متحدد: شغال بمفتاح تطوير مؤقت، والجلسات والسلة هتتصفّر مع كل إعادة تشغيل. حطّه في البيئة قبل النشر."
+      : "SECRET_KEY مش متحدد أو قصير: الجلسات والسلة بتتصفّر مع كل إعادة تشغيل، وCSRF بيفشل.");
+    if (!sec.admin_password) warn.push("ADMIN_PASSWORD مش متحدد: الدخول للوحة الإدارة مقفول.");
+    else if (sec.password_weak) warn.push("كلمة سر الأدمن قصيرة: خليها ١٢ حرف أو أكتر.");
+    if (!sec.cookie_secure) warn.push("كوكي الجلسة مش Secure (الموقع شغال على http؟): فعّل https.");
+    if (sec.debug) warn.push("FLASK_DEBUG=1 شغال: اقفله في البرودكشن.");
+    if (!warn.length) { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    box.innerHTML = "<span><strong>تنبيه أمان:</strong> " + warn.map(esc).join(" ") + "</span>";
+  }
+
   function render(s) {
     renderKpis(s);
     renderPeriods(s);
@@ -150,6 +186,8 @@
     renderCatalog(s);
     renderRecent(s);
     renderNotify(s);
+    renderNotifyLog(s);
+    renderSecurity(s);
   }
 
   function fail(msg) {

@@ -105,11 +105,12 @@
           <!-- كتاب 1 -->
 {% for b in books %}
           <article
-            class="book-card" data-book-id="{{ b.id }}"
+            class="book-card{% if not b.stock or b.stock <= 0 %} is-out{% endif %}" data-book-id="{{ b.id }}"
           >
             <div class="book-media">
               {% if b.discount %}<span class="sale-pill">-{{ b.discount }}%</span>{% endif %}
               <span class="book-badge">{{ b.grade }}</span>
+              {% if not b.stock or b.stock <= 0 %}<span class="stock-out-pill">خلص من المخزون</span>{% endif %}
               <a href="{{ url_for('book_details', bid=b.id) }}">
                 <img
                   src="{{ b.image_url or url_for('static', filename='pic/books/book-cover.jpeg') }}"
@@ -134,13 +135,13 @@
                   <span class="price">{{ money(b.price) }} ج.م</span>
                   {% if b.price_before and b.price_before > b.price %}<del class="old-price">{{ money(b.price_before) }} ج.م</del>{% endif %}
                 </div>
-                <button type="button" class="add-cart-btn" data-book-id="{{ b.id }}">
+                <button type="button" class="add-cart-btn" data-book-id="{{ b.id }}"{% if not b.stock or b.stock <= 0 %} disabled aria-disabled="true"{% endif %}>
                   <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="9" cy="20" r="1.6" />
                     <circle cx="18" cy="20" r="1.6" />
                     <path d="M2.5 3h3l2.2 12.5a2 2 0 0 0 2 1.6h9.3a2 2 0 0 0 2-1.6L23 6H6.2" />
                   </svg>
-                  <span>أضف للسلة</span>
+                  <span>{% if not b.stock or b.stock <= 0 %}خلص من المخزون{% else %}أضف للسلة{% endif %}</span>
                 </button>
               </div>
             </div>

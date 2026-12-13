@@ -8,6 +8,59 @@
     var fileInput = $("bookImageFile");
     var preview = $("imgPreviewBox");
 
+    /* ---------- حاسبة الخصم ----------
+       السعر الأصلي إجباري، وبعده:
+         • تكتب السعر بعد الخصم  → النسبة تتحسب لوحدها
+         • أو تكتب النسبة         → السعر يتحسب لوحده
+       ونفس الأرقام اللي بتظهر هنا هي اللي السيرفر بيحسبها ويحفظها. */
+    var oldEl = $("bookOldPrice"), priceEl = $("bookPrice"), discEl = $("bookDiscount");
+    var previewText = $("discountPreviewText");
+
+    function numOf(el) {
+      var v = el ? parseFloat(el.value) : NaN;
+      return isNaN(v) ? null : v;
+    }
+    function round2(n) { return Math.round(n * 100) / 100; }
+
+    function updateDiscount(source) {
+      if (!previewText) return;
+      var old = numOf(oldEl), price = numOf(priceEl), pct = numOf(discEl);
+
+      if (old === null || old <= 0) {
+        previewText.textContent = "اكتب السعر الأصلي الأول (سعر الكتاب قبل الخصم).";
+        return;
+      }
+      if (source === "pct" && pct !== null) {
+        pct = Math.max(0, Math.min(100, pct));
+        var calc = round2(old * (1 - pct / 100));
+        if (priceEl && calc > 0) priceEl.value = calc;
+        price = calc;
+      } else if (price !== null) {
+        if (price > old) {
+          previewText.textContent = "السعر بعد الخصم أكبر من السعر الأصلي — راجع الأرقام.";
+          return;
+        }
+        pct = old > price ? Math.round(((old - price) / old) * 100) : 0;
+        if (discEl) discEl.value = pct;
+      }
+
+      if (price === null || price <= 0) {
+        previewText.textContent = "اكتب السعر بعد الخصم أو نسبة الخصم.";
+        return;
+      }
+      if (!pct) {
+        previewText.textContent = "الكتاب هيظهر بسعره الأصلي من غير خصم (ومش هيظهر في صفحة العروض).";
+        return;
+      }
+      previewText.textContent = "العميل هيدفع " + price + " ج.م بدل " + old +
+        " ج.م — خصم " + pct + "% (هيوفر " + round2(old - price) + " ج.م).";
+    }
+
+    [oldEl, priceEl].forEach(function (el) {
+      if (el) el.addEventListener("input", function () { updateDiscount("price"); });
+    });
+    if (discEl) discEl.addEventListener("input", function () { updateDiscount("pct"); });
+
     if (fileInput && preview) {
       fileInput.addEventListener("change", function () {
         if (this.files && this.files[0]) {
@@ -32,6 +85,7 @@
           var feat = $("bookFeatured");
           if (feat) feat.checked = String(b.featured) === "1";
           if (preview && b.id) preview.innerHTML = '<img src="/img/' + b.id + '" alt="" onerror="this.remove()" />';
+          updateDiscount("price");
         })
         .catch(function () { /* لو فشل، الفورم بيفضل زي ما هو */ });
     }

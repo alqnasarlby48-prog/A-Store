@@ -22,7 +22,10 @@
         </a>
         <div class="admin-topbar__actions">
           <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
-          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+          <form class="admin-logout" method="post" action="{{ url_for('admin_logout') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}" />
+            <button type="submit" class="a-btn a-btn--ghost a-btn--sm">خروج</button>
+          </form>
         </div>
       </div>
     </header>
@@ -78,6 +81,11 @@
           <div class="a-field">
             <label for="maxBooksPerOrder">أقصى عدد كتب في الطلب الواحد</label>
             <input class="a-input" type="number" step="1" min="1" max="99" id="maxBooksPerOrder" required value="{{ s.max_books_per_order }}" />
+          </div>
+          <div class="a-field a-field--full">
+            <label for="deliveryAreas">مناطق التوصيل (مفصولة بفاصلة)</label>
+            <input class="a-input" type="text" id="deliveryAreas" value="{{ s.delivery_areas }}" placeholder="طامية، سنورس" />
+            <p class="hint">أول منطقة هي اللي بتظهر مختارة في صفحة الدفع، والسيرفر بيرفض أي محافظة مش في اللستة دي.</p>
           </div>
         </div>
       </section>

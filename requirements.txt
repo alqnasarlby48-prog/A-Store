@@ -1,5 +1,10 @@
-Flask
-pymongo
-dnspython
-gunicorn
-python-dotenv
+Flask==3.1.3
+Werkzeug==3.1.9
+pymongo==4.18.3
+# 2.9.2 على الأقل: أقل من كده فيه ثغرة CVE-2026-128089 (خطورة عالية).
+# 2.9.2 محتاجة Python 3.11 أو أحدث، فلو السيرفر أقدم بناخد آخر نسخة بتشتغل عليه
+# بدل ما النشر كله يفشل.
+dnspython>=2.9.2,<3.0.0; python_version >= "3.11"
+dnspython>=2.8.0,<2.9.2; python_version < "3.11"
+gunicorn==23.0.0
+python-dotenv==1.2.4

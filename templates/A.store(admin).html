@@ -22,7 +22,10 @@
         </a>
         <div class="admin-topbar__actions">
           <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('home') }}">المتجر</a>
-          <a class="a-btn a-btn--ghost a-btn--sm" href="{{ url_for('admin_logout') }}">خروج</a>
+          <form class="admin-logout" method="post" action="{{ url_for('admin_logout') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token() }}" />
+            <button type="submit" class="a-btn a-btn--ghost a-btn--sm">خروج</button>
+          </form>
         </div>
       </div>
     </header>
@@ -58,6 +61,15 @@
     </div>
 
     <div class="notify-hint" id="notifyHint" hidden></div>
+    <div class="notify-hint notify-hint--bad" id="securityBox" hidden></div>
+
+    <section class="a-card" id="notifyLogCard" hidden>
+      <div class="a-card__head">
+        <h2 class="a-card__title">آخر محاولات الإشعار</h2>
+        <span class="a-card__hint">لو فيه فشل، ده سببه</span>
+      </div>
+      <div id="notifyLogList" class="notify-log"></div>
+    </section>
 
     <section class="kpi-grid">
       <article class="kpi kpi--cyan">

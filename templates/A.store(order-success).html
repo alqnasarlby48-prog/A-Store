@@ -13,7 +13,76 @@
         <h2 class="success-title">تم استلام طلبك بنجاح</h2>
         <div class="order-code-chip" id="orderCode">{{ order.code }}</div>
         <p class="success-sub">احتفظ بالكود ده، وتقدر تتابع حالة طلبك من الجرس فوق في أي وقت.</p>
+        {% if created %}<p class="success-time">وقت الطلب: {{ created }}</p>{% endif %}
+      </div>
+
+      <section class="order-recap">
+        <h3 class="recap-title">اللي طلبته</h3>
+        <div class="recap-items">
+          {% for it in order['items'] %}
+          <div class="recap-row">
+            <div class="recap-book">
+              <strong>{{ it.title }}</strong>
+              {% if it.teacher %}<span>{{ it.teacher }}</span>{% endif %}
+            </div>
+            <span class="recap-qty">×{{ it.qty }}</span>
+            <span class="recap-price">{{ money(it.price * it.qty) }} ج.م</span>
+          </div>
+          {% else %}
+          <p class="recap-empty">مفيش تفاصيل كتب محفوظة في الطلب ده.</p>
+          {% endfor %}
+        </div>
+
+        <div class="recap-totals">
+          <div class="recap-total-row"><span>المجموع</span><strong>{{ money(order.subtotal) }} ج.م</strong></div>
+          <div class="recap-total-row">
+            <span>الشحن</span>
+            <strong>{% if order.shipping and order.shipping > 0 %}{{ money(order.shipping) }} ج.م{% else %}مجاني{% endif %}</strong>
+          </div>
+          <div class="recap-total-row grand"><span>الإجمالي</span><strong>{{ money(order.total) }} ج.م</strong></div>
+        </div>
+      </section>
+
+      {% if needs_transfer %}
+      {# كارت التحويل: تعليمات التحويل ورقم العملية وحالة صورة التحويل.
+         زرار «ابعت صورة التحويل على واتساب» اتشال من هنا بقرار من صاحب المتجر،
+         لأن العميل بيرفع صورة التحويل مع الطلب نفسه. التعليمات نفسها زي ما هي. #}
+      <section class="transfer-box">
+        <h3>تحويل {{ money(order.total) }} ج.م</h3>
+        {% if order.payment_method_key == 'vodafone' %}
+          {% if vodafone_number %}
+          <p>حوّل المبلغ على فودافون كاش: <strong class="copy-num" dir="ltr">{{ vodafone_number }}</strong></p>
+          {% else %}
+          <p>رقم فودافون كاش مش متسجل في إعدادات المتجر. كلمنا على واتساب قبل التحويل.</p>
+          {% endif %}
+        {% elif order.payment_method_key == 'instapay' %}
+          {% if instapay_address %}
+          <p>حوّل المبلغ على إنستا باي: <strong class="copy-num" dir="ltr">{{ instapay_address }}</strong></p>
+          {% else %}
+          <p>عنوان إنستا باي مش متسجل في إعدادات المتجر. كلمنا على واتساب قبل التحويل.</p>
+          {% endif %}
+        {% endif %}
+        {% if order.payment_ref %}
+        <p class="transfer-ref">رقم العملية اللي سجلته: <strong dir="ltr">{{ order.payment_ref }}</strong></p>
+        {% endif %}
+        {% if order.proof and order.proof.size %}
+        <p class="transfer-proof">✅ صورة التحويل وصلت مع الطلب، وهنراجعها ونأكد الدفع في أقرب وقت.</p>
+        {% else %}
+        <p class="transfer-proof warn">⚠️ مفيش صورة تحويل مرفوعة مع الطلب ده. ابعت الصورة على واتساب واكتب كود الطلب.</p>
+        {% endif %}
+      </section>
+      {% else %}
+      <section class="transfer-box cod">
+        <h3>الدفع عند الاستلام</h3>
+        <p>هتدفع <strong>{{ money(order.total) }} ج.م</strong> كاش للمندوب وقت استلام الطلب. مش محتاج تحوّل أي حاجة دلوقتي.</p>
+      </section>
+      {% endif %}
+
+      {# أزرار آخر الصفحة: كلاساتها (btn-primary / btn-secondary) متعرّفة في
+         static/css/nd-checkout.css عشان تطلع بنفس شكل أزرار باقي الموقع. #}
+      <div class="recap-actions">
         <a class="btn-primary success-home-btn" href="{{ url_for('home') }}">الرئيسية</a>
+        <a class="btn-secondary" href="{{ url_for('books') }}">تصفح كتب تانية</a>
       </div>
     </main>
 {% endblock %}

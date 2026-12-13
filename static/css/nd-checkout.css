@@ -194,6 +194,74 @@
   margin-top: 4px;
 }
 
+/* سطور الكتب في الملخص: السعر الحالي + السعر القديم مشطوب + نسبة الخصم */
+.checkout-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.checkout-recap:empty {
+  display: none;
+}
+
+.checkout-recap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+}
+
+.checkout-recap-name {
+  color: var(--text-main);
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkout-recap-prices {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.checkout-recap-prices strong {
+  color: var(--text-main);
+  font-weight: 900;
+}
+
+.checkout-recap-old {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: line-through;
+  text-decoration-color: rgba(244, 63, 94, 0.85);
+  text-decoration-thickness: 1.5px;
+}
+
+.checkout-recap-pill {
+  background: linear-gradient(135deg, #f43f5e, #e11d48);
+  color: #ffffff;
+  padding: 1px 8px;
+  border-radius: 50px;
+  font-size: 0.7rem;
+  font-weight: 900;
+  direction: ltr;
+}
+
+/* سطر «وفّرت» تحت المجموع */
+.saved-line {
+  color: #34d399;
+  font-weight: 800;
+}
+
 /* صندوق الخطأ الأحمر — بيظهر لو الطلب اترفض من السيرفر */
 .form-error {
   background: rgba(255, 59, 92, 0.12);
@@ -323,4 +391,225 @@
   border-radius: 50px;
   font-weight: 900;
   text-decoration: none;
+}
+/* ============================================================
+   إضافات: ملاحظات الخانات، معاينة صورة التحويل، وملخص الطلب
+   ============================================================ */
+
+.field-note {
+  display: block;
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.7;
+  color: var(--text-muted, #93a4b3);
+}
+
+.proof-preview {
+  margin-top: 10px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  border-radius: 12px;
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.proof-preview img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+input[type="file"] {
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--border-subtle, rgba(255, 255, 255, 0.2));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-main, #f8fafc);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.success-time {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--text-muted, #93a4b3);
+}
+
+.order-recap {
+  margin-top: 22px;
+  background: var(--card-bg, #070b14);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.recap-title {
+  margin: 0 0 14px;
+  font-size: 1.05rem;
+  color: var(--text-main, #f8fafc);
+}
+
+.recap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.recap-book {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recap-book strong {
+  font-size: 0.95rem;
+  color: var(--text-main, #f8fafc);
+}
+
+.recap-book span {
+  font-size: 0.8rem;
+  color: var(--text-muted, #93a4b3);
+}
+
+.recap-qty {
+  flex: 0 0 auto;
+  font-weight: 800;
+  color: var(--cyan-primary, #00e5ff);
+}
+
+.recap-price {
+  flex: 0 0 auto;
+  font-weight: 700;
+  color: var(--text-main, #f8fafc);
+}
+
+.recap-empty {
+  color: var(--text-muted, #93a4b3);
+  font-size: 0.9rem;
+}
+
+.recap-totals {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.recap-total-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.92rem;
+  color: var(--text-muted, #93a4b3);
+}
+
+.recap-total-row.grand {
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 1.05rem;
+  color: var(--text-main, #f8fafc);
+}
+
+.transfer-box {
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  background: rgba(0, 229, 255, 0.06);
+}
+
+.transfer-box h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+  color: var(--cyan-primary, #00e5ff);
+}
+
+.transfer-box p {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  line-height: 1.9;
+  color: var(--text-main, #f8fafc);
+}
+
+.transfer-ref,
+.transfer-proof {
+  font-size: 0.88rem !important;
+  color: var(--text-muted, #93a4b3) !important;
+}
+
+.transfer-proof.warn {
+  color: #ffc043 !important;
+}
+
+.recap-actions {
+  margin: 22px 0 60px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* أزرار آخر الصفحة: نفس شكل الأزرار في باقي صفحات الموقع.
+   الصفحة دي بتحمّل nd-checkout.css بس، والكلاسات دي كانت معرّفة
+   في ملفات صفحات تانية، عشان كده كانت بتطلع لينكات عادية بخط تحتها. */
+.btn-primary,
+.btn-secondary {
+  text-decoration: none;
+  padding: 11px 26px;
+  border-radius: 50px;
+  font-size: 0.92rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--cyan-primary), var(--blue-accent));
+  color: var(--btn-text-on-accent);
+  box-shadow: 0 6px 20px var(--cyan-glow);
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px var(--cyan-glow);
+}
+
+.btn-secondary {
+  background: var(--pill-bg);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+}
+
+.btn-secondary:hover {
+  border-color: var(--cyan-primary);
+  color: var(--cyan-primary);
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--cyan-primary);
+  outline-offset: 3px;
+}
+
+@media (max-width: 650px) {
+  .recap-actions {
+    margin: 20px 0 44px;
+    gap: 12px;
+  }
+  .btn-primary,
+  .btn-secondary {
+    flex: 1 1 160px;
+    padding: 12px 18px;
+  }
 }

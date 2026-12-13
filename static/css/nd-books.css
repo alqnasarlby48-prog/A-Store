@@ -877,6 +877,65 @@ html.light-theme .theme-btn .sun-svg {
   box-shadow: 0 6px 16px rgba(244, 63, 94, 0.3);
 }
 
+/* الكتاب اللي خلص من المخزون: الكارت نفسه يبان مختلف قبل ما العميل يفتحه */
+.book-card.is-out {
+  border-color: rgba(244, 63, 94, 0.28);
+}
+
+.book-card.is-out:hover {
+  transform: none;
+  box-shadow: 0 14px 32px rgba(15, 37, 55, 0.12);
+  border-color: rgba(244, 63, 94, 0.28);
+}
+
+.book-card.is-out .book-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgba(4, 8, 15, 0.28);
+  pointer-events: none;
+}
+
+.book-card.is-out .book-media img {
+  filter: grayscale(1) brightness(0.85);
+  opacity: 0.8;
+}
+
+.book-card.is-out:hover .book-media img {
+  transform: none;
+}
+
+.stock-out-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 3;
+  background: rgba(9, 14, 24, 0.94);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  color: #fda4af;
+  padding: 4px 13px;
+  border-radius: 50px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.book-card.is-out .price {
+  color: var(--text-muted);
+}
+
+.book-card.is-out .add-cart-btn,
+.book-card.is-out .add-cart-btn:hover {
+  background: #24303f;
+  color: #8b9bb0;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
 .book-badge {
   position: absolute;
   top: 14px;

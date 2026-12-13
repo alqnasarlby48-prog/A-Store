@@ -19,12 +19,18 @@
         <div class="form-group">
           <label for="phone">رقم الموبايل *</label>
           <input type="tel" id="phone" required placeholder="01xxxxxxxxx" pattern="^01[0-9]{9}$" inputmode="numeric" autocomplete="tel" />
+          <p class="field-note">اكتب رقم عليه واتساب، عشان نقدر نتواصل معاك بسرعة لو في أي استفسار عن الطلب.</p>
+        </div>
+
+        <div class="form-group">
+          <label for="phoneAlt">رقم موبايل تاني (اختياري)</label>
+          <input type="tel" id="phoneAlt" placeholder="01xxxxxxxxx" pattern="^01[0-9]{9}$" inputmode="numeric" autocomplete="tel" />
+          <p class="field-note">لو الرقم ده عليه واتساب كمان اكتبه، عشان لو الأول مش متاح نلاقيك.</p>
         </div>
 
         <div class="form-group">
           <label for="governorate">المحافظة *</label>
-          {# التوصيل في مركز طامية بس. لو التوصيل اتوسّع، ضيف المنطقة الجديدة في السطر اللي تحت. #}
-          {% set delivery_areas = ['طامية'] %}
+          {# مناطق التوصيل بتيجي من إعدادات المتجر (delivery_areas). لو التوصيل اتوسّع، ضيف المنطقة من اللوحة. #}
           <div class="select-wrap">
             <select id="governorate" name="governorate" required>
               {% for area in delivery_areas %}
@@ -69,12 +75,21 @@
             <label for="transactionId">رقم العملية / أو الرقم ال انت حولت منو كامل *</label>
             <input type="text" id="transactionId" placeholder="مثال: 4829 أو رقم الموبايل المحوّل منه" />
           </div>
+
+          <div class="form-group" id="proofGroup" style="margin-top: 15px; margin-bottom: 0; display: none">
+            <label for="proofFile">صورة التحويل *</label>
+            <input type="file" id="proofFile" accept="image/jpeg,image/png,image/webp" />
+            <p class="field-note">ارفع سكرين شوت من فودافون كاش أو إنستا باي يبان فيه المبلغ والتاريخ. الصورة بتوصل للإدارة بس.</p>
+            <div class="proof-preview" id="proofPreview" hidden></div>
+          </div>
         </div>
 
         <!-- ملخص سريع للطلب -->
         <div class="order-summary-mini">
+          <div class="checkout-recap" id="checkoutRecap"></div>
           <div>المجموع: <span id="subTotalDisplay">0</span> ج.م</div>
-          <div>الشحن: <span id="shippingDisplay">60</span> ج.م</div>
+          <div class="saved-line" id="savedLine" hidden>وفّرت: <span id="savedDisplay">0 ج.م</span></div>
+          <div>الشحن: <span id="shippingDisplay">{{ S.shipping or 0 }}</span> ج.م</div>
           <div class="total-row">الإجمالي المطلوب: <span id="grandTotalDisplay">0</span> ج.م</div>
         </div>
 
