@@ -1,11 +1,12 @@
-import os, re, secrets, time, base64, hmac, hashlib, gzip, json, threading, ipaddress
+import os, re, sys, secrets, time, base64, hmac, hashlib, gzip, json, threading, ipaddress
 import urllib.parse, urllib.request
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 from flask import (Flask, render_template, request, jsonify, session, redirect, url_for, g, flash, abort)
 from pymongo import MongoClient
-from pymongo.errors import PyMongoError, ServerSelectionTimeoutError
+from pymongo.errors import PyMongoError, ServerSelectionTimeoutError, DuplicateKeyError
 from bson.objectid import ObjectId
+from bson.binary import Binary
 from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -18,10 +19,32 @@ app = Flask(__name__)
 # ملحوظة: x_for مش مستخدمة هنا — عناوين الزوار بتتقرأ في client_ip().
 app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
 
+# وضع التطوير: FLASK_DEBUG=1. بيتقرا مرة واحدة هنا وبيتستخدم في كل حتة.
+IS_DEBUG = os.environ.get("FLASK_DEBUG", "").strip() == "1"
+
+# مفتاح الجلسات (SECRET_KEY): بيوقّع كوكيز الجلسة والسلة والـCSRF.
+# مينفعش يبقى عشوائي في الإنتاج: لو المفتاح اتغير مع كل تشغيل، السلة بتفضى
+# وجلسة الأدمن بتقع من غير سبب واضح. عشان كده في الإنتاج بنرفض التشغيل لو
+# المفتاح ناقص أو قصير، وبنسيب المفتاح المؤقت للتطوير المحلي بس.
+MIN_SECRET_KEY_LEN = 32
 SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
-if not SECRET_KEY:
-    SECRET_KEY = secrets.token_hex(32)
-    print("⚠️  SECRET_KEY مش متحدد في البيئة — باستخدام مفتاح مؤقت، والجلسات هتتصفّر مع كل تشغيل.")
+SECRET_KEY_GENERATED = False
+if len(SECRET_KEY) < MIN_SECRET_KEY_LEN:
+    if IS_DEBUG:
+        SECRET_KEY = secrets.token_hex(32)
+        SECRET_KEY_GENERATED = True
+        print("⚠️  SECRET_KEY مش متحدد (أو أقصر من 32 حرف) — وضع التطوير شغال بمفتاح مؤقت، والجلسات هتتصفّر مع كل تشغيل.")
+    else:
+        print(
+            "❌ SECRET_KEY مش متحدد أو قصير أوي (لازم 32 حرف على الأقل).\n"
+            "   التطبيق مش هيشتغل من غيره في الإنتاج، لأن السلة وجلسة الأدمن بتتصفّر مع كل تشغيل.\n"
+            "   حدّد SECRET_KEY في متغيرات البيئة بقيمة عشوائية 64 حرف، زي اللي بيطلع من الأمر ده:\n"
+            '     python -c "import secrets; print(secrets.token_hex(32))"\n'
+            "   وبعد ما تحطها، اعمل نشر تاني.\n"
+            "   (للتشغيل المحلي بس: FLASK_DEBUG=1)",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
 app.secret_key = SECRET_KEY
 
 # إعدادات الحماية والكوكيز
@@ -32,10 +55,36 @@ app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024
 # الأنواع دي بس، وبنسيبها تتخدم بنفس النوع — ومفيش SVG لأنه ممكن يشيل سكربت.
 ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
 MAX_IMAGE_BYTES = 2 * 1024 * 1024
+
+# صور التحويل (فودافون كاش / إنستا باي): بتتخزن جوه MongoDB مش على الديسك،
+# لأن استضافة زي Render بتمسح الملفات مع كل نشر. النوع بيتحدد من محتوى الملف
+# نفسه (أول بايتات) مش من اسمه ولا من الهيدر اللي المتصفح بيبعته.
+MAX_PROOF_BYTES = 3 * 1024 * 1024
+PROOF_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+
+# رقم الدعم الحقيقي (واتساب). بيتحط في كل مكان في الموقع من هنا وبس.
+SUPPORT_WHATSAPP = "201090587397"
+SUPPORT_WHATSAPP_DISPLAY = "01090587397"
+
+def sniff_image_type(raw):
+    """نوع الصورة من أول بايتاتها. بيرجع "" لو الملف مش صورة معروفة."""
+    if not raw or len(raw) < 12:
+        return ""
+    if raw[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if raw[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "image/webp"
+    return ""
 # جلسة الإدارة بتنتهي بعد المدة دي حتى لو المتصفح فاتح
 ADMIN_SESSION_HOURS = int(os.environ.get("ADMIN_SESSION_HOURS", "12"))
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# اسم الكوكي مختلف عن الافتراضي، عشان أي تطبيق تاني على نفس الدومين ميتلخبطش معاه
+app.config["SESSION_COOKIE_NAME"] = "astore_s"
 # ⚠️ لو بتشغل الموقع على http (لوكال أو IP بتاع الشبكة) سيبها 0،
 # لو شغال على https حط SESSION_COOKIE_SECURE=1 في البيئة.
 # لما تكون 1 على http، المتصفح بيرفض يحفظ كوكي الجلسة، والسلة بتفضل فاضية.
@@ -133,6 +182,12 @@ def ensure_indexes():
         d.checkout_attempts.create_index([("ip", 1), ("ts", -1)])
         d.checkout_attempts.create_index([("phone", 1), ("ts", -1)])
         d.checkout_attempts.create_index("ts", expireAfterSeconds=ATTEMPT_LOG_TTL)
+        # قفل قصير على رقم الموبايل وقت إنشاء الطلب: بيمنع إرسالين في نفس اللحظة
+        # يعملوا طلبين على نفس الرقم (double submit)
+        d.order_locks.create_index("ts", expireAfterSeconds=300)
+        # سجل الإشعارات: عشان أي فشل في الإرسال يبان في اللوحة مش في اللوج بس
+        d.notify_log.create_index([("ts", -1)])
+        d.notify_log.create_index("ts", expireAfterSeconds=30 * 24 * 3600)
         # البلوكات: بتتشال لوحدها من الداتابيز بعد ما مدتها تخلص
         try:
             d.ip_bans.create_index("until", expireAfterSeconds=0)
@@ -146,6 +201,7 @@ def ensure_indexes():
         d.books.create_index([("created_at", -1)])
         d.books.create_index([("grade", 1), ("subject", 1), ("teacher", 1)])
         _indexes_ready = True
+        normalize_book_pricing()
     except Exception:
         pass
 
@@ -155,6 +211,8 @@ DEFAULT_SETTINGS = {
     # أقصى عدد كتب في الطلب الواحد (بيتعدل من صفحة الإعدادات وبيتنفذ هنا)
     "max_books_per_order": "2",
     "vodafone_number": "", "instapay_address": "",
+    # مناطق التوصيل (مفصولة بفاصلة). أول واحدة هي الافتراضية في صفحة الدفع.
+    "delivery_areas": "طامية",
     # إشعارات الطلبات: تيليجرام (الأساسي، مفعّل افتراضيًا) + واتساب CallMeBot (بديل)
     # + ntfy (إشعار على الموبايل من غير بوت ولا تسجيل)
     "notify_telegram": "1", "notify_tg_token": "", "notify_tg_chatid": "",
@@ -221,6 +279,81 @@ def shipping_for(subtotal):
         return 0.0
     return ship
 
+def delivery_areas():
+    """مناطق التوصيل من الإعدادات (مفصولة بفاصلة أو سطر جديد). الافتراضي: طامية."""
+    raw = str(settings().get("delivery_areas", "") or "")
+    areas = [a.strip() for a in re.split(r"[,،\n]", raw) if a.strip()]
+    return areas or ["طامية"]
+
+def default_area():
+    return delivery_areas()[0]
+
+# ---- الخصم: السعر الأصلي هو المصدر، والسعر بعد الخصم هو اللي العميل بيدفعه ----
+# كل كتاب بيتخزن بثلاث حقول متسقة:
+#   old_price = السعر الأصلي (قبل الخصم)
+#   price     = السعر اللي العميل بيدفعه فعلاً
+#   discount  = نسبة الخصم % محسوبة من الاتنين (عدد صحيح)
+# أي مكان تاني (شارة الخصم، صفحة العروض، السلة، الدفع) بيقرا من الحقول دي،
+# فمستحيل صفحة تقول نسبة وصفحة تقول نسبة تانية لنفس الكتاب.
+def compute_discount(old_price, price):
+    old = num(old_price, 0)
+    p = num(price, 0)
+    if old <= 0 or p <= 0 or old <= p:
+        return 0
+    return int(round((old - p) / old * 100))
+
+def price_from_discount(old_price, pct):
+    old = num(old_price, 0)
+    pct = max(0.0, min(100.0, num(pct, 0)))
+    if old <= 0:
+        return 0.0
+    return round(old * (1 - pct / 100.0), 2)
+
+def normalize_book_pricing():
+    """تصليح بيانات الكتب القديمة مرة واحدة (بعد كده بتتخطى).
+
+    قبل كده الخصم كان رقم بيتكتب لوحده والسعر مش بيتحرك، فبعض الكتب عندها
+    نسبة خصم والسعر لسه كامل، وبعضها عندها سعر قديم ونسبة صفر. الدالة دي
+    بتخلي الحقول التلاتة متسقة:
+      • سعر قديم أكبر من السعر      → النسبة بتتحسب منه
+      • نسبة من غير سعر قديم        → السعر القديم بيتحسب من النسبة
+      • غير كده                      → النسبة صفر
+    """
+    d = db()
+    try:
+        if d.settings.find_one({"_id": "pricing_v2_done"}):
+            return
+    except PyMongoError:
+        return
+    fixed = 0
+    try:
+        for b in d.books.find({}, {"price": 1, "old_price": 1, "discount": 1}):
+            price = num(b.get("price", 0))
+            old = num(b.get("old_price", 0))
+            disc = book_discount(b)
+            update = {}
+            if old > price > 0:
+                new_d = compute_discount(old, price)
+                if new_d != disc:
+                    update["discount"] = new_d
+            elif disc > 0 and old <= price:
+                new_old = round(price / (1 - disc / 100.0), 2) if disc < 100 and price > 0 else 0
+                if new_old > price:
+                    update["old_price"] = new_old
+                else:
+                    update["discount"] = 0
+            elif disc != 0:
+                update["discount"] = 0
+            if update:
+                d.books.update_one({"_id": b["_id"]}, {"$set": update})
+                fixed += 1
+        d.settings.update_one({"_id": "pricing_v2_done"},
+                              {"$set": {"value": str(time.time())}}, upsert=True)
+        if fixed:
+            print(f"[pricing] normalized {fixed} books")
+    except Exception as e:
+        print("[pricing] normalize failed:", type(e).__name__, e)
+
 # طرق الدفع: المفتاح اللي بيتخزن، الاسم اللي بيظهر، والإعداد اللي بيفعّلها
 PAY_METHODS = [
     ("cod", "الدفع عند الاستلام", "pay_cod"),
@@ -247,7 +380,7 @@ def pay_enabled(key):
     return False
 
 # ---- الحد الأقصى لعدد الكتب في الطلب الواحد ----
-MAX_BOOKS_DEFAULT = 2
+MAX_BOOKS_DEFAULT = 3
 
 def max_books_limit():
     """الحد الأقصى لعدد الكتب في الطلب الواحد من الإعدادات.
@@ -284,16 +417,44 @@ def limit_message(limit=None):
 def cart_qty_total(cart):
     return sum(int(num(q, 0)) for q in (cart or {}).values())
 
+def limit_notice_for(qty):
+    """تنبيه الحد الأقصى — بيظهر بس لما السلة تبقى عند الحد أو قبله بكتاب واحد.
+
+    قبل كده كان بيظهر على طول في صفحة الدفع، فكان بيقرا كأنه خطأ حتى لو السلة
+    فيها كتاب واحد. دلوقتي: فاضي لو السلة فاضية أو بعيدة عن الحد، رسالة تأكيد
+    لو فاضل كتاب واحد، ورسالة الحد نفسها لو وصل الحد فعلاً.
+    """
+    limit = max_books_limit()
+    qty = int(num(qty, 0))
+    if not limit or qty <= 0:
+        return ""
+    if qty >= limit:
+        return limit_message(limit)
+    if limit > 1 and qty == limit - 1:
+        return f"فاضل كتاب واحد وتوصل للحد الأقصى ({books_phrase(limit)} في الطلب الواحد)."
+    return ""
+
+def cart_savings(items):
+    """إجمالي اللي العميل وفّره في السلة: (السعر القديم - السعر الحالي) × الكمية."""
+    total = 0.0
+    for it in items or []:
+        before = num(it.get("price_before", 0))
+        price = num(it.get("price", 0))
+        qty = int(num(it.get("qty", 0), 0))
+        if before > price > 0 and qty > 0:
+            total += (before - price) * qty
+    return round(total, 2)
+
 # ---- حماية من تكرار الطلبات (سبام) ----
 # القواعد دي بتتنفذ على السيرفر قبل أي خصم من المخزون، ومفيش طريقة تتخطاها من المتصفح.
 # أرقام ممنوعة تماماً من عمل طلبات
 BLOCKED_PHONES = {"01000000000"}
-# طلب واحد بس لكل رقم موبايل في الساعة
-PHONE_ORDER_MAX = 1
+# طلبين لكل رقم موبايل في الساعة (كان طلب واحد، واتوسّع شوية بناءً على طلبه)
+PHONE_ORDER_MAX = int(os.environ.get("PHONE_ORDER_MAX", "2"))
 PHONE_ORDER_WINDOW = 3600
-# 6 طلبات كحد أقصى من نفس الـIP في الساعة (مش 3: مستخدمي الموبايل في مصر كتير منهم
-# ورا نفس IP الشبكة، والحد الصغير كان هيقفل ناس حقيقية)
-IP_ORDER_MAX = 6
+# 10 طلبات كحد أقصى من نفس الـIP في الساعة (كان 6: مستخدمي الموبايل في مصر كتير
+# منهم ورا نفس IP الشبكة، والحد الصغير كان هيقفل ناس حقيقية)
+IP_ORDER_MAX = int(os.environ.get("IP_ORDER_MAX", "10"))
 IP_ORDER_WINDOW = 3600
 # محاولات الطلب بتتسجل في الكولكشن ده، وبيتشالوا لوحدهم بعد 30 يوم
 ATTEMPT_LOG_TTL = 30 * 24 * 3600
@@ -554,6 +715,10 @@ def ip_guard():
 #      والنظام والشاشة واللغة والتوقيت والكانفس وكارت الشاشة، متحسبة hash واحد.
 #      لو الزائر مسح الكوكيز، البصمة بترجع تتحسب من نفس الجهاز فبنسقطه بيها.
 # العد في الذاكرة زي حماية الـIP بالظبط، والداتابيز بتتلمس وقت الحظر بس.
+#
+# ⚠️ الحماية دي بتفتح (fail open) لو المتصفح قافل الكوكيز: ساعتها كل طلب بياخد
+# رقم جهاز جديد، وكل رقم بيبقى فيه طلب واحد، فمفيش قفل بيحصل للزائر العادي.
+# ونفس الحكاية لو السكريبت مقفول: بنكمل بكوكي الجهاز لوحدها.
 DEVICE_COOKIE = "astore_did"        # هوية المتصفح
 DEVICE_FP_COOKIE = "astore_fp"      # البصمة
 DEVICE_COOKIE_DAYS = 730            # سنتين
@@ -588,6 +753,7 @@ def _device_counted():
     return not (p.startswith("/static/") or p.startswith("/img/"))
 
 def _device_clean(now):
+    """تنضيف الذاكرة: نشيل الأجهزة اللي مابقاش ليها طلبات ولا بلوكات شغالة."""
     global _dev_prune_at
     if now - _dev_prune_at < 5:
         return
@@ -719,12 +885,14 @@ def device_guard():
 # ---- هيدرز الأمان ----
 # الـCSP بيسمح بالخطوط من Google Fonts والستايل/السكربت المضمّن في القوالب،
 # وبيمنع أي سكربت من دومين تاني، وبيمنع إن حد يحط الموقع جوه iframe.
+# img-src فيه blob: لأن معاينة صورة التحويل قبل الرفع بتتعمل بـURL.createObjectURL،
+# والرابط ده بيبقى blob: — من غيره المتصفح بيمنع الصورة وبتظهر مكسورة.
 CSP_POLICY = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline'; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com data:; "
-    "img-src 'self' data: https:; "
+    "img-src 'self' data: blob: https:; "
     "connect-src 'self'; "
     "frame-ancestors 'self'; "
     "base-uri 'self'; "
@@ -757,7 +925,7 @@ def security_headers(resp):
 
 @app.after_request
 def set_device_cookie(resp):
-    """كوكي الجهاز: سنة كاملة من غير ما تتغير، HttpOnly، SameSite=Lax."""
+    """كوكي الجهاز: سنتين من غير ما تتغير، HttpOnly، SameSite=Lax."""
     did = getattr(g, "device_new", "")
     if not did:
         return resp
@@ -834,15 +1002,20 @@ def generate_csrf_token():
 
 @app.before_request
 def check_csrf():
-    if request.method == "POST" and request.endpoint != "paymob_callback":
-        token = request.headers.get("X-CSRFToken") or request.form.get("csrf")
-
-        if request.is_json:
-            json_data = request.get_json(silent=True) or {}
+    if request.method != "POST" or request.endpoint == "paymob_callback":
+        return
+    token = request.headers.get("X-CSRFToken") or request.form.get("csrf")
+    if request.is_json:
+        json_data = request.get_json(silent=True) or {}
+        if isinstance(json_data, dict):
             token = token or json_data.get("csrf")
-
-        if not hmac.compare_digest(token or "", session.get("csrf", "x")):
-            abort(400, "طلب غير صالح (CSRF)")
+    expected = session.get("csrf") or ""
+    # ⚠️ لازم الجلسة يكون فيها توكن. قبل كده المقارنة كانت بتتم مع "x"،
+    # فأي حد يبعت الهيدر بقيمة x من غير ما يفتح صفحة كان بيعدي.
+    if not expected or not token or not hmac.compare_digest(str(token), str(expected)):
+        if request.path.startswith("/api/") or request.is_json:
+            return jsonify({"status": "error", "message": "الصفحة قديمة، حدّثها وجرب تاني."}), 400
+        abort(400, "طلب غير صالح (CSRF)")
 
 @app.after_request
 def log_checkout_attempt(resp):
@@ -869,7 +1042,7 @@ def log_checkout_attempt(resp):
             "reason": "" if ok else str(body.get("message") or "")[:200],
             "code": str(body.get("url") or "").rsplit("/", 1)[-1] if ok else "",
             "user_agent": (request.headers.get("User-Agent") or "")[:200],
-            # رقم الجهاز (كوكي الحماية) — للعرض في الداتابيز بس، مفيش أي قاعدة بتعتمد عليه هنا
+            # رقم الجهاز (كوكي الحماية) — للعرض في الداتابيز بس، مفيش قاعدة بتعتمد عليه هنا
             "device": getattr(g, "device_id", ""),
         })
     except Exception as e:
@@ -904,17 +1077,24 @@ def inject_globals():
         today_text=today_text,
         max_books=max_books_limit(),
         books_phrase=books_phrase,
+        support_wa=SUPPORT_WHATSAPP,
+        support_wa_display=SUPPORT_WHATSAPP_DISPLAY,
+        delivery_areas=delivery_areas(),
     )
 
 # ---- صفحات المتجر ----
 @app.route("/")
 def home():
-    # التصميم الجديد بيرندر الكتب من الداتابيز مش من كود ثابت
+    # التصميم الجديد بيرندر الكتب من الداتابيز مش من كود ثابت.
+    # الكتب اللي عليها علامة «مميز» هي اللي بتظهر (كان بيعرض آخر ٦ بالترتيب).
     try:
-        books = [public_book(b) for b in db().books.find().sort("_id", -1).limit(6)]
+        books = [public_book(b) for b in db().books.find({"featured": 1}).sort("_id", -1).limit(6)]
+        if not books:
+            # لو مفيش ولا كتاب متعلم عليه «مميز»، بنعرض آخر ٦ عشان الصفحة متفضلش فاضية
+            books = [public_book(b) for b in db().books.find().sort("_id", -1).limit(6)]
     except Exception:
         books = []
-    return render_template("A.store(home).html", books=books)
+    return render_template("A.store(home).html", books=books, featured_mode=True)
 
 @app.route("/books")
 def books():
@@ -1064,13 +1244,15 @@ def cart():
     return render_template("A.store(bascet).html", items=items, subtotal=subtotal,
                            shipping=ship, suggestions=suggestions,
                            pay_methods=enabled_pay_methods(),
-                           limit_notice=limit_message(max_books_limit()) if max_books_limit() else "")
+                           saved=cart_savings(items),
+                           limit_notice=limit_notice_for(cart_qty_total(session.get("cart", {}))))
 
 @app.route("/checkout")
 def checkout():
-    lim = max_books_limit()
+    # تنبيه الحد الأقصى بيتحسب من عدد الكتب اللي في السلة فعلاً، مش بيتعرض على طول
+    qty = cart_qty_total(session.get("cart", {}))
     return render_template("A.store(checkout).html", pay_methods=enabled_pay_methods(),
-                           limit_notice=limit_message(lim) if lim else "")
+                           limit_notice=limit_notice_for(qty))
 
 @app.route("/book/<bid>")
 def book_details(bid):
@@ -1087,8 +1269,9 @@ def about(): return render_template("A.store(about).html")
 
 @app.route("/contact")
 def contact():
-    wa = (settings().get("notify_wa_phone") or "").strip()
-    return render_template("A.store(contact).html", wa_phone=wa)
+    # رقم الدعم الحقيقي من مكان واحد (كان بياخد رقم إشعارات CallMeBot بالغلط)
+    return render_template("A.store(contact).html", wa_phone=SUPPORT_WHATSAPP,
+                           wa_display=SUPPORT_WHATSAPP_DISPLAY)
 
 # ---- APIs للمتجر ----
 def book_discount(b):
@@ -1100,24 +1283,25 @@ def book_discount(b):
     return max(0.0, min(100.0, d))
 
 def with_offer_fields(b):
-    """بيحسب حقول العرض على الكتاب: نسبة الخصم والسعر المشطوب.
+    """حقول العرض: النسبة والسعر المشطوب، من نفس الحقول اللي السيرفر بيحسب بيها.
 
-    السعر اللي العميل بيدفعه هو price زي ما هو (مفيش أي خصم بيتخصم تاني).
-    السعر المشطوب هو old_price لو متسجل وأكبر من price، ولو مش متسجل بنحسبه
-    من نسبة الخصم، عشان الكارت يبقى دايمًا فيه رقم مشطوب حقيقي.
+    السعر اللي العميل بيدفعه هو price، والنسبة محفوظة في discount ومحسوبة من
+    old_price/price وقت الحفظ. لو كتاب قديم لسه مش متسق، بنحسبه للعرض بس
+    (من غير ما نغيّر الداتابيز) عشان مايحصلش تناقض بين صفحة وصفحة.
     """
-    d = book_discount(b)
     price = num(b.get("price", 0))
     old = num(b.get("old_price", 0))
-    # السعر المشطوب مايتحسبش من نسبة الخصم — يظهر بس لو قديم مسجّل وأكبر من السعر
-    if old > price:
-        pct = int(round((old - price) / old * 100))
+    if old > price > 0:
+        pct = compute_discount(old, price)
+        before = old
     else:
-        old = 0
-        pct = int(d)
+        pct = int(book_discount(b))
+        before = round(price / (1 - pct / 100.0), 2) if 0 < pct < 100 and price > 0 else 0
+        if before <= price:
+            before, pct = 0, 0
     b["discount"] = pct
-    b["price_before"] = old
-    b["on_offer"] = bool(d > 0)
+    b["price_before"] = before
+    b["on_offer"] = bool(pct > 0)
     return b
 
 def public_book(b):
@@ -1144,6 +1328,9 @@ def book_image(bid):
         abort(404)
     data = b["image"]
     if not str(data).startswith("data:"):
+        # لينك خارجي مخزّن على الكتاب: بنسمح بـhttp(s) بس
+        if not re.match(r"^https?://", str(data), re.I):
+            abort(404)
         return redirect(data)
     try:
         header, b64 = str(data).split(",", 1)
@@ -1180,13 +1367,19 @@ def cart_contents():
         b["stock"] = int(num(b.get("stock", 0), 0))
         items.append(b)
         subtotal += num(b.get("price", 0)) * int(qty)
+    subtotal = round(subtotal, 2)
     ship = shipping_for(subtotal) if items else 0.0
     return items, subtotal, ship
 
 @app.route("/api/cart", methods=["GET", "POST"])
 def api_cart():
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
+        # لازم جسم الطلب يكون object. قبل كده لو حد بعت JSON شكله array أو رقم
+        # أو نص، الدالة كانت بتقع بخطأ 500 لأنها بتنادي .get على حاجة مش dict.
+        # دلوقتي أي جسم مش object بيرجع 400 برسالة عربي زي باقي الـ APIs.
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
         action, bid = data.get("action"), data.get("book_id")
         c = session.get("cart", {})
 
@@ -1197,12 +1390,17 @@ def api_cart():
                 b = None
             if not b:
                 return jsonify({"status": "error", "message": "الكتاب مش موجود"}), 404
-            if int(num(b.get("stock", 0), 0)) <= 0:
+            stock = int(num(b.get("stock", 0), 0))
+            if stock <= 0:
                 return jsonify({"status": "error", "message": "الكتاب ده خلص من المخزون"}), 400
+            have = int(c.get(bid, 0) or 0)
+            if have + 1 > stock:
+                return jsonify({"status": "error",
+                                "message": f"الكتاب ده متاح منه {stock} نسخة بس، وفي سلتك {have}."}), 400
             limit = max_books_limit()
             if limit and cart_qty_total(c) + 1 > limit:
                 return jsonify({"status": "error", "message": limit_message(limit)}), 400
-            c[bid] = c.get(bid, 0) + 1
+            c[bid] = have + 1
             msg = "تمت الإضافة للسلة بنجاح ✅"
         elif action == "remove":
             c.pop(bid, None)
@@ -1220,6 +1418,17 @@ def api_cart():
                 limit = max_books_limit()
                 if limit and others + q > limit:
                     return jsonify({"status": "error", "message": limit_message(limit)}), 400
+                # المخزون بيتحقق منه في السلة كمان، مش عند الدفع بس
+                try:
+                    bk = db().books.find_one({"_id": ObjectId(bid)}, {"stock": 1})
+                except Exception:
+                    bk = None
+                if not bk:
+                    return jsonify({"status": "error", "message": "الكتاب مش موجود"}), 404
+                stock = int(num(bk.get("stock", 0), 0))
+                if q > stock:
+                    return jsonify({"status": "error",
+                                    "message": f"الكتاب ده متاح منه {max(stock, 0)} نسخة بس."}), 400
                 c[bid] = q
             msg = "تم التحديث"
         else:
@@ -1307,6 +1516,9 @@ def api_checkout_data():
         "free_shipping_over": st.get("free_shipping_over", "0.0"),
         "shipping": st.get("shipping", "0"),
         "max_books_per_order": st.get("max_books_per_order", ""),
+        "delivery_areas": delivery_areas(),
+        "support_whatsapp": SUPPORT_WHATSAPP,
+        "max_proof_mb": round(MAX_PROOF_BYTES / (1024 * 1024), 1),
     }
     resp = jsonify({
         "cart": {"items": items, "subtotal": subtotal, "shipping": ship, "total": subtotal + ship},
@@ -1317,25 +1529,82 @@ def api_checkout_data():
     resp.headers["Cache-Control"] = "no-store, max-age=0"
     return resp
 
+def acquire_order_lock(phone, ttl=180):
+    """قفل قصير على رقم الموبايل وقت إنشاء الطلب.
+
+    عدّاد الطلبات في checkout_attempts بيقرا الطلبات اللي خلصت، فإرسالين في
+    نفس اللحظة (دوس مرتين على الزرار) بيعدّوا الاتنين قبل ما أي واحد منهم
+    يتسجل. القفل ده بيتقفل على مستوى الداتابيز (_id فريد) فالتاني بيترفض.
+    """
+    now = time.time()
+    try:
+        d = db()
+        d.order_locks.delete_many({"ts": {"$lt": now - ttl}})
+        d.order_locks.insert_one({"_id": phone, "ts": now})
+        return True
+    except DuplicateKeyError:
+        return False
+    except PyMongoError as e:
+        print("[checkout-lock] db error:", type(e).__name__)
+        return True          # الطلب نفسه هيفشل برسالته لو الداتابيز واقعة
+
+
+def release_order_lock(phone):
+    try:
+        db().order_locks.delete_one({"_id": phone})
+    except PyMongoError:
+        pass
+
+
+def _checkout_fields(data):
+    """حقول الطلب من JSON أو من فورم multipart، منضفة وبحدود أطوال."""
+    def f(name, limit):
+        v = data.get(name) if hasattr(data, "get") else ""
+        return str(v or "").strip()[:limit]
+    return {
+        "name": f("name", 80),
+        "phone": f("phone", 20),
+        "phone_alt": f("phone_alt", 20),
+        "governorate": f("governorate", 60),
+        "address": f("address", 300),
+        "notes": f("notes", 400),
+        "method": f("payment_method", 20),
+        "ref": f("payment_ref", 80),
+    }
+
+
 @app.route("/checkout", methods=["POST"])
 def api_do_checkout():
-    data = request.get_json(silent=True) or {}
+    # الفورم بييجي JSON من صفحة الدفع، أو multipart من نافذة تأكيد الطلب
+    # اللي بتبعت صورة التحويل مع البيانات.
+    is_multipart = (request.content_type or "").startswith("multipart/form-data")
+    data = request.form if is_multipart else (request.get_json(silent=True) or {})
+    if not hasattr(data, "get"):
+        return jsonify({"status": "error", "message": "بيانات غير صالحة"}), 400
+
     ip = client_ip()
     g.checkout_ip = ip
-
-    name = (data.get("name") or "").strip()
-    phone = (data.get("phone") or "").strip()
-    governorate = (data.get("governorate") or "").strip()
-    address = (data.get("address") or "").strip()
-    notes = (data.get("notes") or "").strip()
-    method = (data.get("payment_method") or "").strip()
-    ref = (data.get("payment_ref") or "").strip()
+    f = _checkout_fields(data)
+    name, phone, phone_alt = f["name"], f["phone"], f["phone_alt"]
+    governorate, address, notes = f["governorate"], f["address"], f["notes"]
+    method, ref = f["method"], f["ref"]
     g.checkout_phone = phone
 
     if not name or not phone or not governorate or not address:
         return jsonify({"status": "error", "message": "لازم تكمل الاسم والموبايل والمحافظة والعنوان"}), 400
     if not re.fullmatch(r"01[0-9]{9}", phone):
         return jsonify({"status": "error", "message": "رقم الموبايل غلط، لازم يبدأ بـ 01 ويكون 11 رقم"}), 400
+    if phone_alt:
+        if not re.fullmatch(r"01[0-9]{9}", phone_alt):
+            return jsonify({"status": "error", "message": "الرقم التاني غلط، لازم يبدأ بـ 01 ويكون 11 رقم، أو سيبه فاضي"}), 400
+        if phone_alt == phone:
+            return jsonify({"status": "error", "message": "الرقم التاني لازم يكون مختلف عن رقم الموبايل الأساسي"}), 400
+
+    # المحافظة بتتحقق في السيرفر من مناطق التوصيل في الإعدادات (كان أي نص بيعدي)
+    areas = delivery_areas()
+    if governorate not in areas:
+        return jsonify({"status": "error",
+                        "message": "التوصيل متاح في " + "، ".join(areas) + " بس."}), 400
 
     # أرقام ممنوعة بالاسم (زي رقم التجارب اللي اتكرر)
     if phone in BLOCKED_PHONES:
@@ -1348,17 +1617,29 @@ def api_do_checkout():
         print(f"[checkout-blocked] reason=fake_phone phone={phone} ip={ip}")
         return jsonify({"status": "error", "message": fake_msg}), 400
 
-    # منع تكرار الطلبات: طلب واحد لكل رقم في الساعة / 3 طلبات لكل IP في الساعة
-    guard_code, guard_msg = checkout_guard(phone, ip)
-    if guard_code:
-        return jsonify({"status": "error", "message": guard_msg}), guard_code
-
     if method not in PAY_LABELS:
         return jsonify({"status": "error", "message": "اختار طريقة دفع صحيحة"}), 400
     if not pay_enabled(method):
         return jsonify({"status": "error", "message": "طريقة الدفع دي مش متاحة حالياً، اختار طريقة تانية"}), 400
-    if method in PAY_NEEDS_REF and not ref:
-        return jsonify({"status": "error", "message": "اكتب رقم العملية أو الرقم اللي حوّلت منه"}), 400
+
+    # صورة التحويل: إجبارية مع فودافون كاش وإنستا باي
+    proof_raw, proof_mime = b"", ""
+    if method in PAY_NEEDS_REF:
+        if not ref:
+            return jsonify({"status": "error", "message": "اكتب رقم العملية أو الرقم اللي حوّلت منه"}), 400
+        upload = request.files.get("proof") if is_multipart else None
+        if not upload or not upload.filename:
+            return jsonify({"status": "error",
+                            "message": "لازم ترفع صورة التحويل (سكرين شوت من فودافون كاش أو إنستا باي) عشان نأكد الدفع."}), 400
+        proof_raw = upload.read(MAX_PROOF_BYTES + 1)
+        if not proof_raw:
+            return jsonify({"status": "error", "message": "صورة التحويل فاضية، جرّب ترفعها تاني."}), 400
+        if len(proof_raw) > MAX_PROOF_BYTES:
+            return jsonify({"status": "error", "message": "حجم صورة التحويل أكبر من ٣ ميجا، صغّرها وجرب تاني."}), 400
+        proof_mime = sniff_image_type(proof_raw)
+        if proof_mime not in PROOF_IMAGE_TYPES:
+            return jsonify({"status": "error",
+                            "message": "الملف اللي رفعته مش صورة. ارفع صورة JPG أو PNG أو WEBP."}), 400
 
     items, subtotal, ship = cart_contents()
     if not items:
@@ -1376,54 +1657,93 @@ def api_do_checkout():
         "price": num(it.get("price", 0)),
         "qty": it["qty"],
     } for it in items]
+    total = round(subtotal + ship, 2)
 
-    # خصم المخزون (لو كتاب خلص، بنرجّع اللي اتخصم)
-    done = []
-    for it in order_items:
-        res = db().books.update_one(
-            {"_id": ObjectId(it["book_id"]), "stock": {"$gte": it["qty"]}},
-            {"$inc": {"stock": -it["qty"]}}
-        )
-        if res.matched_count == 0:
-            for d in done:
-                db().books.update_one({"_id": ObjectId(d["book_id"])}, {"$inc": {"stock": d["qty"]}})
-            return jsonify({
-                "status": "error",
-                "message": f"الكتاب «{it['title']}» مش متوفر بالكمية دي، عدّل السلة وجرب تاني"
-            }), 400
-        done.append(it)
-
-    code = "K" + secrets.token_hex(5).upper()
-    order = {
-        "code": code, "name": name, "phone": phone,
-        "governorate": governorate, "address": address,
-        "notes": notes, "payment_method": PAY_LABELS[method], "payment_method_key": method,
-        "payment_ref": ref, "items": order_items,
-        "subtotal": subtotal, "shipping": ship,
-        "total": subtotal + ship, "status": "جديد", "payment_status": "في انتظار التأكيد",
-        "stock_restored": False,
-        # مصدر الطلب: عشان تعرف الطلب جاي منين وإيه نوع الجهاز اللي اتعمل منه
-        "source": {
-            "channel": "website",
-            "page": "/checkout",
-            "ip": ip,
-            "referrer": (request.headers.get("Referer") or "")[:300],
-            "user_agent": (request.headers.get("User-Agent") or "")[:200],
-        },
-        "created_at": time.time()
-    }
+    # القفل: يمنع إرسالين في نفس اللحظة على نفس الرقم
+    if not acquire_order_lock(phone):
+        return jsonify({"status": "error",
+                        "message": "طلبك بيتبعت دلوقتي، استنى لحظة وجرّب تاني."}), 429
 
     try:
-        db().orders.insert_one(order)
-    except Exception as e:
-        for d in done:
-            db().books.update_one({"_id": ObjectId(d["book_id"])}, {"$inc": {"stock": d["qty"]}})
-        return jsonify({"status": "error", "message": "حصلت مشكلة وإحنا بنسجل الطلب، جرب تاني"}), 500
+        # حدود التكرار (طلبين لكل رقم / 10 لكل IP في الساعة)
+        guard_code, guard_msg = checkout_guard(phone, ip)
+        if guard_code:
+            return jsonify({"status": "error", "message": guard_msg}), guard_code
+
+        # خصم المخزون (لو كتاب خلص، بنرجّع اللي اتخصم)
+        done = []
+        for it in order_items:
+            res = db().books.update_one(
+                {"_id": ObjectId(it["book_id"]), "stock": {"$gte": it["qty"]}},
+                {"$inc": {"stock": -it["qty"]}}
+            )
+            if res.matched_count == 0:
+                for d in done:
+                    db().books.update_one({"_id": ObjectId(d["book_id"])}, {"$inc": {"stock": d["qty"]}})
+                return jsonify({
+                    "status": "error",
+                    "message": f"الكتاب «{it['title']}» مش متوفر بالكمية دي، عدّل السلة وجرب تاني"
+                }), 400
+            done.append(it)
+
+        code = "K" + secrets.token_hex(5).upper()
+
+        # صورة التحويل بتتحفظ في MongoDB قبل الطلب: لو فشلت، المخزون بيرجع
+        # والطلب مبيتسجلش (عشان مايبقاش فيه طلب من غير إثبات دفع).
+        if proof_raw:
+            try:
+                db().order_proofs.replace_one(
+                    {"_id": code},
+                    {"_id": code, "order_code": code, "mime": proof_mime,
+                     "size": len(proof_raw), "sha256": hashlib.sha256(proof_raw).hexdigest(),
+                     "data": Binary(proof_raw), "ts": time.time(), "phone": phone},
+                    upsert=True)
+            except Exception as e:
+                print("[checkout] proof save failed:", type(e).__name__)
+                for d in done:
+                    db().books.update_one({"_id": ObjectId(d["book_id"])}, {"$inc": {"stock": d["qty"]}})
+                return jsonify({"status": "error",
+                                "message": "مش قادر أحفظ صورة التحويل دلوقتي، جرّب تاني بعد شوية."}), 500
+
+        order = {
+            "code": code, "name": name, "phone": phone, "phone_alt": phone_alt,
+            "governorate": governorate, "address": address,
+            "notes": notes, "payment_method": PAY_LABELS[method], "payment_method_key": method,
+            "payment_ref": ref, "items": order_items,
+            "subtotal": subtotal, "shipping": ship,
+            "total": total, "status": "جديد", "payment_status": "في انتظار التأكيد",
+            "stock_restored": False,
+            "proof": {"mime": proof_mime, "size": len(proof_raw)} if proof_raw else {},
+            # مصدر الطلب: عشان تعرف الطلب جاي منين وإيه نوع الجهاز اللي اتعمل منه
+            "source": {
+                "channel": "website",
+                "page": "/checkout",
+                "ip": ip,
+                "referrer": (request.headers.get("Referer") or "")[:300],
+                "user_agent": (request.headers.get("User-Agent") or "")[:200],
+            },
+            "created_at": time.time()
+        }
+
+        try:
+            db().orders.insert_one(order)
+        except Exception as e:
+            print("[checkout] order insert failed:", type(e).__name__)
+            for d in done:
+                db().books.update_one({"_id": ObjectId(d["book_id"])}, {"$inc": {"stock": d["qty"]}})
+            if proof_raw:
+                try:
+                    db().order_proofs.delete_one({"_id": code})
+                except Exception:
+                    pass
+            return jsonify({"status": "error", "message": "حصلت مشكلة وإحنا بنسجل الطلب، جرب تاني"}), 500
+    finally:
+        release_order_lock(phone)
 
     session["cart"] = {}
     session.modified = True
     cache_clear("books")
-    # إشعار صاحب المتجر (واتساب/تيليجرام) — في الخلفية، ومش بيوقف الطلب لو فشل
+    # إشعار صاحب المتجر — في الخلفية، ومش بيوقف الطلب لو فشل
     notify_order_async(order)
     return jsonify({"status": "success", "url": f"/order/{code}"})
 
@@ -1489,6 +1809,11 @@ def order_admin_view(o):
     o["qty_total"] = sum(it["qty"] for it in items)
     o["items_brief"] = "، ".join(str(it.get("title", "")) for it in items[:2])
     o["payment_method_label"] = o.get("payment_method") or PAY_LABELS.get(o.get("payment_method_key", ""), "—")
+    o["phone_alt"] = str(o.get("phone_alt") or "")
+    proof = o.get("proof") or {}
+    proof_size = int(num(proof.get("size", 0)))
+    o["has_proof"] = bool(proof_size) and o.get("payment_method_key") in PAY_NEEDS_REF
+    o["proof_size_kb"] = int(round(proof_size / 1024)) if proof_size else 0
     o["total"] = num(o.get("total", 0))
     o["subtotal"] = num(o.get("subtotal", 0))
     o["shipping"] = num(o.get("shipping", 0))
@@ -1621,10 +1946,38 @@ def build_admin_stats():
             "ntfy": str(s.get("notify_ntfy", "0")) == "1",
             "ntfy_ready": str(s.get("notify_ntfy", "0")) == "1" and bool(ntfy_topic(s.get("notify_ntfy_topic", ""))),
         },
+        # سجل الإشعارات: آخر المحاولات ونجحت ولا لأ (كان الفشل بيتبلع في اللوج بس)
+        "notify_log": _notify_log_view(),
+        # تحذيرات أمان بتظهر في اللوحة لو حاجة ناقصة على السيرفر
+        "security": {
+            "secret_key": bool(os.environ.get("SECRET_KEY", "").strip()) and not SECRET_KEY_GENERATED,
+            "secret_key_generated": SECRET_KEY_GENERATED,
+            "admin_password": bool(ADMIN_PASSWORD),
+            "password_weak": bool(ADMIN_PASSWORD) and len(ADMIN_PASSWORD) < 12,
+            "cookie_secure": bool(app.config.get("SESSION_COOKIE_SECURE")),
+            "debug": IS_DEBUG,
+        },
         # أسماء قديمة عشان أي حاجة قديمة بتقرا من الـ endpoint ده تفضل شغالة
         "books_count": books_total, "new": by_status.get("جديد", 0),
         "pending": awaiting, "low": books_low, "revenue_paid": paid_total,
     }
+
+def _notify_log_view():
+    """آخر محاولات الإشعار زي ما هي متسجلة في الداتابيز."""
+    try:
+        rows = list(db().notify_log.find({}, {"_id": 0}).sort("ts", -1).limit(8))
+    except Exception:
+        return []
+    out = []
+    for r in rows:
+        out.append({
+            "channel": r.get("channel", ""),
+            "ok": bool(r.get("ok")),
+            "message": str(r.get("message") or "")[:160],
+            "code": str(r.get("order_code") or ""),
+            "at": cairo_time(r.get("ts", 0)),
+        })
+    return out
 
 # ============================================================
 #  إشعارات الطلبات (واتساب CallMeBot / بوت تيليجرام / ntfy)
@@ -1655,25 +2008,18 @@ def ntfy_topic(raw):
     return t if NTFY_TOPIC_RE.match(t) else ""
 
 def ntfy_order_text(o):
-    """نص إشعار ntfy: كود الطلب، اسم العميل ورقمه، عدد النسخ، الإجمالي، والمحافظة.
+    """نص إشعار ntfy: كود الطلب وعدد النسخ والإجمالي وبس.
 
-    الاسم والرقم بيتحطوا هنا بناءً على طلبه. التوبيك على ntfy.sh عام، فأي حد
-    يعرف اسم التوبيك يقدر يقرا الرسالة، فخليه سر.
+    التوبيك على ntfy.sh عام: أي حد يعرف اسمه بيقرا الرسالة. عشان كده مفيش
+    اسم عميل ولا رقم ولا عنوان ولا رقم عملية هنا — التفاصيل كلها في اللوحة.
     """
     items = o.get("items") or []
     qty = sum(int(num(it.get("qty", 0))) for it in items)
-    parts = [f"طلب جديد {o.get('code', '')}"]
-    name = str(o.get("name") or "").strip()
-    if name:
-        parts.append(name)
-    phone = str(o.get("phone") or "").strip()
-    if phone:
-        parts.append(phone)
-    parts.append(f"{qty} نسخة")
-    parts.append(f"{money(o.get('total', 0))} ج.م")
-    if str(o.get("governorate") or "").strip():
-        parts.append(str(o.get("governorate")).strip())
-    return " • ".join(parts)
+    return " • ".join([
+        f"طلب جديد {o.get('code', '')}",
+        f"{qty} نسخة",
+        f"{money(o.get('total', 0))} ج.م",
+    ])
 
 def order_notification_text(o):
     """نص الرسالة اللي بتتبعت لصاحب المتجر مع كل طلب جديد."""
@@ -1782,7 +2128,7 @@ def notify_ntfy(text, s):
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"[:180]
 
-def notify_send(text, s, channels, ntfy_text=None):
+def notify_send(text, s, channels, ntfy_text=None, order_code=""):
     results = []
     for ch in channels:
         if ch == "whatsapp":
@@ -1797,6 +2143,15 @@ def notify_send(text, s, channels, ntfy_text=None):
         if not ok:
             print(f"⚠️ إشعار {ch} مابعتش: {msg}")
         results.append({"channel": ch, "ok": ok, "message": msg})
+    # السجل ده بيبان في اللوحة: قبل كده فشل الإشعار كان بيتبلع في اللوج بس
+    try:
+        now = time.time()
+        for r in results:
+            db().notify_log.insert_one({"ts": now, "channel": r["channel"], "ok": bool(r["ok"]),
+                                        "message": str(r["message"])[:200],
+                                        "order_code": str(order_code or "")})
+    except Exception as e:
+        print("[notify-log] save failed:", type(e).__name__)
     return results
 
 def notify_settings():
@@ -1824,7 +2179,8 @@ def notify_order_async(order):
         text = order_notification_text(order)
         short = ntfy_order_text(order)
         threading.Thread(target=notify_send, args=(text, s, channels),
-                         kwargs={"ntfy_text": short}, daemon=True).start()
+                         kwargs={"ntfy_text": short, "order_code": order.get("code", "")},
+                         daemon=True).start()
     except Exception as e:
         print("⚠️ إشعار الطلب مابعتش:", type(e).__name__, e)
 
@@ -1838,8 +2194,14 @@ def order_done(code):
     if not o:
         abort(404)
     o = fix_id(o)
-    resp = app.make_response(render_template("A.store(order-success).html", order=o,
-                                             created=cairo_time(o.get("created_at", 0))))
+    st = settings()
+    needs_transfer = (o.get("payment_method_key") in PAY_NEEDS_REF)
+    resp = app.make_response(render_template(
+        "A.store(order-success).html", order=o,
+        created=cairo_time(o.get("created_at", 0)),
+        needs_transfer=needs_transfer,
+        vodafone_number=st.get("vodafone_number", ""),
+        instapay_address=st.get("instapay_address", "")))
     resp.headers["Cache-Control"] = "no-store, max-age=0"
     return resp
 
@@ -1936,38 +2298,97 @@ def api_order_status(code):
     return resp
 
 # ---- لوحة الإدارة ----
+# قفل الدخول بيتحسب في مكانين، والقفل بيسري لو أي واحد فيهم قال إن الـIP مقفول:
+#   ١) سجل login_attempts في الداتابيز — بيفضل شغال بعد أي restart وبين الـworkers.
+#   ٢) عدّاد في ذاكرة العملية — بيشتغل حتى لو الداتابيز واقعة.
+# السبب: الباسورد بيتقارن بالمتغير اللي في البيئة من غير أي حاجة للداتابيز، فلو
+# القفل كان بيعتمد على الداتابيز لوحدها، وقوعها كان معناه تخمين باسورد بلا حد.
+_login_mem = {}              # ip -> [وقت كل محاولة فاشلة]
+_login_mem_lock = threading.Lock()
+_LOGIN_MEM_MAX_IPS = 5000    # حد للذاكرة: مفيش داعي نشيل آلاف الـIPs
+
+def _login_mem_keep(now):
+    """أقدم محاولة لسه ليها لازمة: نافذة العد أو مدة القفل، الأطول فيهم."""
+    return now - max(LOGIN_FAIL_WINDOW, LOGIN_LOCK_SECONDS)
+
+def _login_mem_left(ip, now):
+    """كام ثانية فاضلة على القفل من العدّاد اللي في الذاكرة (٠ = مفتوح)."""
+    if not ip or LOGIN_MAX_FAILS <= 0:
+        return 0
+    with _login_mem_lock:
+        fails = _login_mem.get(ip)
+        if not fails:
+            return 0
+        cut = now - LOGIN_FAIL_WINDOW
+        recent = [t for t in fails if t >= cut]
+        if len(recent) < LOGIN_MAX_FAILS:
+            return 0
+        return max(0, int(recent[-1] + LOGIN_LOCK_SECONDS - now))
+
+def _login_mem_add(ip, now):
+    """تسجيل محاولة فاشلة في الذاكرة — نفس النافذة ونفس مدة القفل."""
+    if not ip or LOGIN_MAX_FAILS <= 0:
+        return
+    keep = _login_mem_keep(now)
+    with _login_mem_lock:
+        fails = _login_mem.setdefault(ip, [])
+        fails.append(now)
+        drop = 0
+        for t in fails:
+            if t >= keep:
+                break
+            drop += 1
+        if drop:
+            del fails[:drop]
+        if len(_login_mem) > _LOGIN_MEM_MAX_IPS:
+            for k in [k for k, v in _login_mem.items() if not v or v[-1] < keep]:
+                _login_mem.pop(k, None)
+
+def _login_mem_clear(ip):
+    if not ip:
+        return
+    with _login_mem_lock:
+        _login_mem.pop(ip, None)
+
 def _login_lock_left(ip):
-    """كام ثانية فاضلة على قفل الدخول للـIP ده (٠ = مفتوح)."""
+    """كام ثانية فاضلة على قفل الدخول للـIP ده (٠ = مفتوح).
+
+    بنقرا السجلين: الداتابيز (عشان القفل يفضل بعد أي restart) والذاكرة (عشان
+    يشتغل لو الداتابيز واقعة). الـIP مقفول لو أي واحد فيهم قال كده.
+    """
     if not ip or LOGIN_MAX_FAILS <= 0:
         return 0
     now = time.time()
+    db_left = 0
     try:
         fails = list(db().login_attempts.find(
             {"ip": ip, "ts": {"$gte": now - LOGIN_FAIL_WINDOW}},
             {"ts": 1}).sort("ts", -1).limit(LOGIN_MAX_FAILS))
+        if len(fails) >= LOGIN_MAX_FAILS:
+            last = float(fails[0].get("ts") or 0)
+            db_left = max(0, int(last + LOGIN_LOCK_SECONDS - now))
     except PyMongoError:
-        return 0          # لو الداتابيز واقعة، الباسورد نفسه لسه بيتفحص
-    if len(fails) < LOGIN_MAX_FAILS:
-        return 0
-    last = float(fails[0].get("ts") or 0)
-    left = int(last + LOGIN_LOCK_SECONDS - now)
-    return max(0, left)
+        db_left = 0      # الداتابيز واقعة: بنكمل بالعدّاد اللي في الذاكرة
+    return max(db_left, _login_mem_left(ip, time.time()))
 
 
 def _login_fail_add(ip):
     if not ip or LOGIN_MAX_FAILS <= 0:
         return
     now = time.time()
+    # الذاكرة الأول: لو الداتابيز وقعت بعد كده، المحاولة تكون متسجلة على أي حال
+    _login_mem_add(ip, now)
     try:
         db().login_attempts.insert_one({"ip": ip, "ts": now})
         db().login_attempts.delete_many({"ts": {"$lt": now - 86400}})
     except PyMongoError:
-        pass
+        pass             # متسجلة في الذاكرة، فالقفل مش هيفلت بسبب وقوع الداتابيز
 
 
 def _login_fail_clear(ip):
     if not ip:
         return
+    _login_mem_clear(ip)
     try:
         db().login_attempts.delete_many({"ip": ip})
     except PyMongoError:
@@ -1991,8 +2412,11 @@ def admin_login():
             ok_pass = hmac.compare_digest(request.form.get("password") or "", ADMIN_PASSWORD)
             if ok_user and ok_pass:
                 _login_fail_clear(ip)
+                # جلسة جديدة بالكامل: بتمنع أي توكن أو بيانات قديمة إنها تفضل شغالة
+                session.clear()
                 session["admin"] = True
                 session["admin_at"] = time.time()
+                session["csrf"] = secrets.token_hex(16)
                 session.permanent = False
                 return redirect(url_for("admin_home"))
             _login_fail_add(ip)
@@ -2000,9 +2424,14 @@ def admin_login():
             flash("بيانات الدخول غلط.")
     return render_template("login.html")
 
-@app.route("/admin/logout")
+@app.route("/admin/logout", methods=["POST"])
 def admin_logout():
-    session.pop("admin", None)
+    """الخروج POST بتوكن CSRF — مش لينك GET.
+
+    لينك GET كان أي حد يقدر يخلي المتصفح يفتحه (صورة أو iframe في صفحة تانية)
+    ويطرد صاحب المتجر من لوحته وهو شغال. POST + توكن الجلسة بيقفل ده.
+    """
+    session.clear()
     return redirect(url_for("home"))
 
 @app.route("/admin")
@@ -2018,13 +2447,73 @@ def admin_books(): return render_template("A.store(admin-books).html")
 @admin_required
 def admin_books_new(bid=None): return render_template("A.store(admin-books-form).html")
 
+ADMIN_ORDERS_PAGE = 60        # عدد الطلبات اللي بتتحمّل مرة واحدة في صفحة الطلبات
+ADMIN_ORDERS_MAX = 300        # أقصى عدد ممكن يتطلب في طلب واحد
+
+def orders_page():
+    """صفحة من الطلبات بدل تحميل كل الطلبات في كل مرة.
+
+    البحث (q) والفلتر (status / pay) والترتيب بيتنفذوا في الداتابيز، فالعميل
+    بيوصل لأي طلب قديم من غير ما الصفحة تحمّل آلاف الطلبات كل مرة.
+    """
+    args = request.args
+    try:
+        limit = int(args.get("limit") or ADMIN_ORDERS_PAGE)
+    except (TypeError, ValueError):
+        limit = ADMIN_ORDERS_PAGE
+    limit = max(1, min(limit, ADMIN_ORDERS_MAX))
+    try:
+        skip = max(0, int(args.get("skip") or 0))
+    except (TypeError, ValueError):
+        skip = 0
+
+    q = (args.get("q") or "").strip()[:60]
+    status = (args.get("status") or "").strip()
+    pay = (args.get("pay") or "").strip()
+
+    base = {}
+    if q:
+        rx = re.compile(re.escape(q), re.IGNORECASE)
+        base["$or"] = [{"code": rx}, {"name": rx}, {"phone": rx}]
+    if pay:
+        base["payment_method_key"] = pay
+
+    flt = dict(base)
+    if status in ORDER_STATUSES:
+        flt["status"] = status
+
+    sort_key = (args.get("sort") or "newest").strip()
+    order = {
+        "newest": [("created_at", -1)],
+        "oldest": [("created_at", 1)],
+        "total_desc": [("total", -1)],
+        "total_asc": [("total", 1)],
+        "status": [("status", 1), ("created_at", -1)],
+    }.get(sort_key) or [("created_at", -1)]
+
+    d = db()
+    try:
+        total = d.orders.count_documents(flt)
+        rows = [order_admin_view(o) for o in
+                d.orders.find(flt).sort(order).skip(skip).limit(limit)]
+        # عدّادات الشرايط: عدد كل حالة في نفس البحث والفلتر (من غير فلتر الحالة)
+        counts = {"all": d.orders.count_documents(base)}
+        for row in d.orders.aggregate([{"$match": base},
+                                       {"$group": {"_id": "$status", "n": {"$sum": 1}}}]):
+            counts[row.get("_id") or "جديد"] = row.get("n", 0)
+    except PyMongoError:
+        return {"orders": [], "total": 0, "skip": 0, "limit": limit,
+                "has_more": False, "counts": {"all": 0}}
+
+    return {"orders": rows, "total": total, "skip": skip, "limit": limit,
+            "has_more": skip + len(rows) < total, "counts": counts}
+
 @app.route("/admin/orders")
 @admin_required
 def admin_orders():
-    orders = [order_admin_view(o) for o in db().orders.find().sort("created_at", -1)]
     return render_template(
         "A.store(admin-orders).html",
-        orders=orders,
+        orders_page=orders_page(),
         statuses=ORDER_STATUSES,
         pay_statuses=PAY_STATUSES,
         pay_options=[{"key": k, "label": label} for k, label, _ in PAY_METHODS],
@@ -2073,44 +2562,104 @@ def api_admin_book(bid):
 @admin_required
 def api_save_book(bid=None):
     f = request.form
+
+    def txt(name, limit=200):
+        return str(f.get(name) or "").strip()[:limit]
+
+    title, teacher = txt("title", 120), txt("teacher", 80)
+    grade, subject = txt("grade", 60), txt("subject", 60)
+    description = str(f.get("description") or "").strip()[:4000]
+    if not title or not teacher or not grade or not subject:
+        return jsonify({"status": "error", "message": "لازم تكتب العنوان والمدرس والصف والمادة"}), 400
+
+    try:
+        stock = int(float(str(f.get("stock") or "0").strip()))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "المخزون لازم يكون رقم صحيح"}), 400
+    if stock < 0:
+        return jsonify({"status": "error", "message": "المخزون مينفعش يكون أقل من صفر"}), 400
+
+    # ---- الأسعار: السعر الأصلي إجباري، وبعده السعر بعد الخصم أو النسبة ----
+    def money_field(name):
+        raw = str(f.get(name) or "").strip()
+        if not raw:
+            return None
+        try:
+            return round(float(raw), 2)
+        except (TypeError, ValueError):
+            return None
+
+    old_price = money_field("old_price")
+    price = money_field("price")
+    pct = money_field("discount")
+
+    if old_price is None or old_price <= 0:
+        return jsonify({"status": "error",
+                        "message": "اكتب السعر الأصلي للكتاب (السعر قبل الخصم). الحقل ده إجباري."}), 400
+    if price is None and pct is None:
+        return jsonify({"status": "error",
+                        "message": "اكتب السعر بعد الخصم أو نسبة الخصم، واحد منهم على الأقل."}), 400
+
+    if price is not None:
+        # السعر هو المصدر: النسبة بتتحسب منه لوحده
+        if price <= 0:
+            return jsonify({"status": "error", "message": "السعر لازم يكون أكبر من صفر"}), 400
+        if price > old_price:
+            return jsonify({"status": "error",
+                            "message": "السعر بعد الخصم مينفعش يكون أكبر من السعر الأصلي."}), 400
+        if pct is not None and 0 < pct < 100 and price < old_price:
+            # لو كتب السعر والنسبة مع بعض، بنحترم السعر (هو اللي العميل بيدفعه)
+            # وبنتأكد إن النسبة قريبة منه، وإلا بنحسبها من السعر
+            pass
+        discount = compute_discount(old_price, price)
+    else:
+        # النسبة هي المصدر: السعر بيتحسب منها
+        pct = max(0.0, min(100.0, pct))
+        price = price_from_discount(old_price, pct)
+        if price <= 0:
+            return jsonify({"status": "error", "message": "نسبة الخصم ١٠٠٪ معناها إن الكتاب ببلاش، عدّلها."}), 400
+        discount = compute_discount(old_price, price)
+
     img = None
     file = request.files.get("image")
     if file and file.filename:
-        ctype = (file.content_type or "").split(";")[0].strip().lower()
-        if ctype not in ALLOWED_IMAGE_TYPES:
-            return jsonify({"status": "error",
-                            "message": "الملف لازم يكون صورة PNG أو JPG أو WEBP أو GIF"}), 400
         raw = file.read(MAX_IMAGE_BYTES + 1)
         if len(raw) > MAX_IMAGE_BYTES:
             return jsonify({"status": "error", "message": "حجم الصورة أكبر من ٢ ميجا"}), 400
+        # النوع من محتوى الملف نفسه، مش من اسمه ولا من الهيدر
+        ctype = sniff_image_type(raw)
+        if ctype not in ALLOWED_IMAGE_TYPES:
+            return jsonify({"status": "error",
+                            "message": "الملف لازم يكون صورة PNG أو JPG أو WEBP أو GIF"}), 400
         encoded = base64.b64encode(raw).decode('utf-8')
         img = f"data:{ctype};base64,{encoded}"
 
-    # نسبة الخصم: رقم من 0 لـ 100، وأي قيمة غلط بتتحول لصفر
-    try:
-        discount = float(f.get("discount") or 0)
-    except (TypeError, ValueError):
-        discount = 0.0
-    discount = max(0.0, min(100.0, discount))
-
     book = {
-        "title": f["title"], "teacher": f["teacher"], "grade": f["grade"], "subject": f["subject"],
-        "price": float(f["price"]), "stock": int(f["stock"]), "description": f.get("description", ""),
+        "title": title, "teacher": teacher, "grade": grade, "subject": subject,
+        "price": price, "old_price": old_price, "stock": stock,
+        "description": description,
         "featured": 1 if f.get("featured") == "1" else 0,
-        "discount": discount
+        "discount": discount,
     }
-    if f.get("old_price"):
-        book["old_price"] = float(f.get("old_price"))
 
-    if img: book["image"] = img
+    if img:
+        book["image"] = img
 
-    if bid:
-        db().books.update_one({"_id": ObjectId(bid)}, {"$set": book})
-    else:
-        book["created_at"] = time.time()
-        db().books.insert_one(book)
+    try:
+        if bid:
+            res = db().books.update_one({"_id": ObjectId(bid)}, {"$set": book})
+            if res.matched_count == 0:
+                return jsonify({"status": "error", "message": "الكتاب مش موجود"}), 404
+        else:
+            book["created_at"] = time.time()
+            db().books.insert_one(book)
+    except Exception as e:
+        print("[admin-books] save failed:", type(e).__name__)
+        return jsonify({"status": "error", "message": "مش قادر أحفظ الكتاب دلوقتي، جرب تاني"}), 500
+
     cache_clear("books")
-    return jsonify({"status": "success"})
+    return jsonify({"status": "success", "price": price, "old_price": old_price,
+                    "discount": discount})
 
 @app.route("/admin/books/delete/<bid>", methods=["POST"])
 @admin_required
@@ -2119,11 +2668,62 @@ def api_delete_book(bid):
     cache_clear("books")
     return jsonify({"status": "success"})
 
+@app.route("/admin/orders/<code>/proof")
+@admin_required
+def admin_order_proof(code):
+    """صورة التحويل: مسار واحد محمي بجلسة الإدارة، مش لينك عام ولا مسار متخمّن.
+
+    الصورة متخزنة في MongoDB (مش على الديسك) عشان متضيعش مع أي نشر على Render.
+    """
+    try:
+        doc = db().order_proofs.find_one({"_id": code})
+    except PyMongoError:
+        doc = None
+    if not doc or not doc.get("data"):
+        abort(404)
+    mime = doc.get("mime") or "application/octet-stream"
+    if mime not in PROOF_IMAGE_TYPES:
+        mime = "application/octet-stream"
+    resp = app.response_class(bytes(doc["data"]), mimetype=mime)
+    resp.headers["Cache-Control"] = "private, no-store, max-age=0"
+    resp.headers["Content-Disposition"] = f'inline; filename="proof-{code}.jpg"'
+    return resp
+
+@app.route("/api/admin/orders/summary")
+@admin_required
+def api_admin_orders_summary():
+    """ملخص كل الطلبات (العدد والإجمالي والنسخ اللي هترجع للمخزون).
+
+    الأرقام دي بتتحسب في السيرفر على كل الطلبات، مش على اللي محمّل في الصفحة،
+    عشان نافذة «حذف كل الطلبات» ما تقولش رقم أقل من اللي هيتحذف فعلاً.
+    """
+    d = db()
+    try:
+        orders = list(d.orders.find({}, {"code": 1, "items": 1, "total": 1, "stock_restored": 1}))
+    except PyMongoError:
+        return jsonify({"status": "error", "message": "مش قادر أقرا الطلبات دلوقتي"}), 503
+    copies, books, already = 0, set(), 0
+    for o in orders:
+        items = o.get("items") or []
+        if not items:
+            continue
+        if o.get("stock_restored"):
+            already += 1
+            continue
+        for it in items:
+            q = int(num(it.get("qty", 0)))
+            bid = str(it.get("book_id") or "")
+            if bid and q > 0:
+                copies += q
+                books.add(bid)
+    return jsonify({"status": "ok", "count": len(orders),
+                    "total": sum(num(o.get("total", 0)) for o in orders),
+                    "copies": copies, "books": len(books), "already": already})
+
 @app.route("/api/admin/orders")
 @admin_required
 def api_admin_orders():
-    orders = [order_admin_view(o) for o in db().orders.find().sort("created_at", -1)]
-    return jsonify(orders)
+    return jsonify(orders_page())
 
 @app.route("/api/admin/orders/<code>")
 @admin_required
@@ -2136,7 +2736,13 @@ def api_admin_order(code):
 @app.route("/admin/orders/<code>/delete", methods=["POST"])
 @admin_required
 def api_delete_order(code):
-    """حذف الطلب نهائياً، وبيرجّع الكتب للمخزون لو كانت متخصمة منه."""
+    """حذف الطلب نهائياً، وبيرجّع الكتب للمخزون لو كانت متخصمة منه.
+
+    الترتيب مقصود: بنرجّع المخزون الأول، والطلب بيتمسح بس لو كل الكتب رجعت
+    بنجاح. لو أي كتاب فشل، بنرجّع أي زيادة اتكتبت قبله (rollback) وبنجيب خطأ —
+    الطلب والمخزون بيفضلوا زي ما هما. الطلب اللي مخزونه رجع قبل كده (ملغي)
+    بيتمسح على طول من غير ما نرجّع المخزون تاني.
+    """
     d = db()
     o = d.orders.find_one({"code": code})
     if not o:
@@ -2144,15 +2750,81 @@ def api_delete_order(code):
 
     restored = False
     if not o.get("stock_restored"):
+        applied = []   # (ObjectId, qty) اللي المخزون اتزود بيها فعلاً
+        missing_books = 0
+        failure = ""
         for it in (o.get("items") or []):
             try:
-                d.books.update_one({"_id": ObjectId(it["book_id"])},
-                                   {"$inc": {"stock": int(num(it.get("qty", 0)))}})
-                restored = True
+                qty = int(num(it.get("qty", 0)))
+            except (TypeError, ValueError):
+                qty = 0
+            bid = str(it.get("book_id") or "")
+            if not bid or qty <= 0:
+                continue
+            try:
+                oid = ObjectId(bid)
             except Exception:
-                pass
+                missing_books += 1   # كتاب مش في الكتالوج: مفيش مخزون يترجع فيه
+                continue
+            try:
+                res = d.books.update_one({"_id": oid}, {"$inc": {"stock": qty}})
+            except Exception as e:
+                failure = type(e).__name__
+                break
+            if getattr(res, "matched_count", 0):
+                applied.append((oid, qty))
+            else:
+                missing_books += 1
 
-    d.orders.delete_one({"code": code})
+        if failure:
+            # بنرجّع اللي اتزود قبل الفشل، عشان مفيش حاجة تتغير خالص
+            for oid, qty in applied:
+                try:
+                    d.books.update_one({"_id": oid}, {"$inc": {"stock": -qty}})
+                except Exception as e:
+                    print("[orders-delete] rollback failed:", type(e).__name__, oid)
+            cache_clear("books")
+            print(f"[orders-delete] restore failed code={code} err={failure} "
+                  f"rolled_back={len(applied)} missing_books={missing_books} ip={client_ip()}")
+            return jsonify({
+                "status": "error",
+                "message": "مش قادر أرجّع الكتب للمخزون، فالطلب ما اتحذفش والمخزون زي ما هو. جرب تاني بعد شوية.",
+            }), 503
+
+        restored = bool(applied)
+        if restored:
+            # بنعلّم الطلب إن مخزونه رجع قبل الحذف نفسه، عشان لو الحذف فشل
+            # وحاولنا تاني، المخزون مايرجعش مرتين.
+            try:
+                d.orders.update_one({"code": code}, {"$set": {"stock_restored": True}})
+            except Exception as e:
+                for oid, qty in applied:
+                    try:
+                        d.books.update_one({"_id": oid}, {"$inc": {"stock": -qty}})
+                    except Exception:
+                        pass
+                cache_clear("books")
+                print("[orders-delete] flag failed:", type(e).__name__)
+                return jsonify({
+                    "status": "error",
+                    "message": "مش قادر أكمّل حذف الطلب، فالمخزون رجع زي ما كان والطلب زي ما هو. جرب تاني.",
+                }), 503
+
+    try:
+        deleted = d.orders.delete_one({"code": code}).deleted_count
+    except PyMongoError:
+        deleted = 0
+    if not deleted:
+        cache_clear("books")
+        print(f"[orders-delete] delete failed code={code} restored={restored} ip={client_ip()}")
+        return jsonify({
+            "status": "error",
+            "message": "الكتب رجعت للمخزون بس الطلب ما اتحذفش. جرب تحذفه تاني — مش هيرجع للمخزون تاني.",
+        }), 503
+    try:
+        d.order_proofs.delete_one({"_id": code})
+    except Exception:
+        pass
     cache_clear("books")
     return jsonify({"status": "success", "code": code, "stock_restored": restored})
 
@@ -2189,52 +2861,114 @@ def api_delete_all_orders():
     except PyMongoError:
         return jsonify({"status": "error", "message": "مش قادر أقرا الطلبات دلوقتي، جرب تاني."}), 503
 
-    codes = [o.get("code") for o in orders if o.get("code")]
+    # بنشيل الطلبات اللي مالهاش كود مرة واحدة، عشان الدفعات (slices) تفضل
+    # متطابقة بين orders و codes مهما كان فيه طلبات ناقصة.
+    entries = [o for o in orders if o.get("code")]
+    codes = [o.get("code") for o in entries]
 
-    copies = 0          # النسخ اللي رجعت للمخزون
-    books_touched = 0   # عدد الكتب اللي اتعدّل مخزونها
+    copies = 0            # النسخ اللي رجعت للمخزون
+    books_touched = 0     # عدد الكتب اللي اتعدّل مخزونها
     already_restored = 0  # طلبات مخزونها رجع قبل كده (ملغية) فمش بنحسبها تاني
-    missing_books = 0   # كتب اتحذفت من الكتالوج فمفيش مخزون يترجع فيها
+    missing_books = 0     # كتب اتحذفت من الكتالوج فمفيش مخزون يترجع فيها
+    deleted = 0           # طلبات اتحذفت فعلاً
+    skipped = 0           # طلبات سيبنها زي ما هي لأن مخزونها مرجعش
+    skipped_chunks = 0    # عدد الدفعات اللي اتسابت
 
-    if restore:
-        per_book = {}
-        for o in orders:
-            items = o.get("items") or []
-            if not items:
-                continue
-            if o.get("stock_restored"):
-                already_restored += 1
-                continue
-            for it in items:
-                bid = str(it.get("book_id") or "")
-                try:
-                    qty = int(num(it.get("qty", 0)))
-                except (TypeError, ValueError):
-                    qty = 0
-                if not bid or qty <= 0:
+    # الدفعة (chunk) هي وحدة الشغل: بنرجّع مخزون الدفعة كلها الأول، وبعد كده
+    # بنمسحها. لو أي كتاب في الدفعة فشل، بنرجّع أي زيادة اتكتبت فيها (rollback)
+    # وبنسبها كلها مكانها — مفيش دفعة بتتمسح ومخزونها مرجعش.
+    CHUNK = 500
+    for start in range(0, len(codes), CHUNK):
+        chunk = entries[start:start + CHUNK]
+        chunk_codes = codes[start:start + CHUNK]
+
+        per_book = {}       # book_id → إجمالي النسخ اللي هترجع للكتاب في الدفعة دي
+        per_order = {}      # code → [(book_id, qty)] عشان نقدر نرجّع طلب بعينه
+        applied_bids = set()   # كتب المخزون بتاعها اتزود فعلاً في الدفعة دي
+        applied_qty = {}       # book_id → النسخ اللي اتزودت
+        chunk_already = 0
+        restore_ok = True
+
+        if restore:
+            for o in chunk:
+                items = o.get("items") or []
+                if not items:
                     continue
-                per_book[bid] = per_book.get(bid, 0) + qty
+                if o.get("stock_restored"):
+                    chunk_already += 1
+                    continue
+                for it in items:
+                    bid = str(it.get("book_id") or "")
+                    try:
+                        qty = int(num(it.get("qty", 0)))
+                    except (TypeError, ValueError):
+                        qty = 0
+                    if not bid or qty <= 0:
+                        continue
+                    per_book[bid] = per_book.get(bid, 0) + qty
+                    per_order.setdefault(o.get("code"), []).append((bid, qty))
 
-        for bid, qty in per_book.items():
-            try:
-                res = d.books.update_one({"_id": ObjectId(bid)}, {"$inc": {"stock": qty}})
-            except Exception:
-                res = None
-            if res is not None and res.matched_count:
-                copies += qty
-                books_touched += 1
-            else:
-                missing_books += 1
+            for bid, qty in per_book.items():
+                try:
+                    oid = ObjectId(bid)
+                except Exception:
+                    missing_books += 1   # كود كتاب مش صالح: مفيش مخزون يترجع فيه
+                    continue
+                try:
+                    res = d.books.update_one({"_id": oid}, {"$inc": {"stock": qty}})
+                except Exception as e:
+                    print(f"[orders-delete-all] restore failed book={bid} err={type(e).__name__}")
+                    restore_ok = False
+                    break
+                if getattr(res, "matched_count", 0):
+                    applied_bids.add(bid)
+                    applied_qty[bid] = applied_qty.get(bid, 0) + qty
+                else:
+                    missing_books += 1
 
-    deleted = 0
-    if codes:
-        # على دفعات: $in بكذا ألف كود في مرة واحدة بيتقل على الداتابيز
-        for i in range(0, len(codes), 500):
-            chunk = codes[i:i + 500]
+        def rollback(order_codes, applied):
+            """بيرجّع المخزون اللي اتزود للطلبات دي زي ما كان."""
+            for c in order_codes:
+                for bid, qty in per_order.get(c, []):
+                    if bid not in applied:
+                        continue
+                    try:
+                        oid = ObjectId(bid)
+                    except Exception:
+                        continue
+                    try:
+                        d.books.update_one({"_id": oid}, {"$inc": {"stock": -qty}})
+                    except Exception as e:
+                        print(f"[orders-delete-all] rollback failed book={bid} err={type(e).__name__}")
+
+        if not restore_ok:
+            rollback(chunk_codes, applied_bids)
+            skipped += len(chunk_codes)
+            skipped_chunks += 1
+            print(f"[orders-delete-all] chunk skipped at={start} orders={len(chunk_codes)}")
+            continue
+
+        try:
+            chunk_deleted = d.orders.delete_many({"code": {"$in": chunk_codes}}).deleted_count
+        except PyMongoError as e:
+            # مش عارفين بالظبط إيه اللي اتحذف، فبنسأل الداتابيز وبنرجّع مخزون
+            # الطلبات اللي لسه موجودة بس — عشان مفيش مخزون يرجع مرتين.
+            print(f"[orders-delete-all] delete failed at={start} err={type(e).__name__}")
             try:
-                deleted += d.orders.delete_many({"code": {"$in": chunk}}).deleted_count
+                still = [r.get("code") for r in
+                         d.orders.find({"code": {"$in": chunk_codes}}, {"code": 1})]
             except PyMongoError:
-                break
+                still = chunk_codes
+            rollback(still, applied_bids)
+            deleted += len(chunk_codes) - len(still)
+            skipped += len(still) + (len(codes) - start - len(chunk_codes))
+            skipped_chunks += 1
+            break
+
+        deleted += chunk_deleted
+        copies += sum(applied_qty.values())
+        books_touched += len(applied_bids)
+        already_restored += chunk_already
 
     try:
         remaining = d.orders.count_documents({})
@@ -2242,20 +2976,36 @@ def api_delete_all_orders():
         remaining = 0
 
     cache_clear("books")
-    print(f"[orders-delete-all] deleted={deleted} restore={restore} copies={copies} "
+    print(f"[orders-delete-all] deleted={deleted} skipped={skipped} restore={restore} copies={copies} "
           f"books={books_touched} already_restored={already_restored} remaining={remaining} "
-          f"ip={client_ip()}")
+          f"skipped_chunks={skipped_chunks} ip={client_ip()}")
 
-    return jsonify({
-        "status": "success",
+    body = {
         "deleted": deleted,
+        "skipped": skipped,
+        "skipped_chunks": skipped_chunks,
         "remaining": remaining,
         "stock_restored": bool(restore and copies > 0),
         "copies": copies,
         "books": books_touched,
         "already_restored": already_restored,
         "missing_books": missing_books,
-    })
+    }
+
+    if skipped and not deleted:
+        # مفيش حاجة اتحذفت: بنرجع خطأ واضح بدل «تم» كدابة
+        body["status"] = "error"
+        body["message"] = (f"مفيش طلب اتحذف. المخزون مرجعش لـ{skipped} طلب، "
+                           "فسيبتهم زي ما هم والمخزون زي ما هو. جرب تاني بعد شوية.")
+        return jsonify(body), 503
+
+    body["status"] = "success"
+    if skipped:
+        body["message"] = (f"تم حذف {deleted} طلب. {skipped} طلب ما اتحذفوش لأن مخزونهم مرجعش — "
+                           "الطلبات دي والمخزون بتاعها زي ما هم، جرب تحذفهم تاني.")
+    else:
+        body["message"] = f"تم حذف {deleted} طلب" if deleted else "مفيش طلبات اتحذفت"
+    return jsonify(body)
 
 @app.route("/admin/orders/<code>", methods=["POST"])
 @admin_required
@@ -2268,9 +3018,15 @@ def api_update_order(code):
         return jsonify({"status": "error", "message": "الطلب مش موجود"}), 404
 
     new_status = data.get("status", o.get("status"))
+    new_pay = data.get("payment_status", o.get("payment_status"))
+    # الحالة كانت بتتقبل أي نص، فأي غلطة في الـ JS كانت بتخرّب الطلب
+    if new_status not in ORDER_STATUSES:
+        return jsonify({"status": "error", "message": "حالة الطلب دي مش معروفة"}), 400
+    if new_pay not in PAY_STATUSES:
+        return jsonify({"status": "error", "message": "حالة الدفع دي مش معروفة"}), 400
     updates = {
         "status": new_status,
-        "payment_status": data.get("payment_status", o.get("payment_status")),
+        "payment_status": new_pay,
         # وقت آخر تغيير: جرس العميل بيعتمد عليه عشان يعرف إن في تحديث جديد
         "updated_at": time.time(),
     }
@@ -2285,11 +3041,22 @@ def api_update_order(code):
                 pass
         updates["stock_restored"] = True
     elif new_status != "ملغي" and o.get("stock_restored") and items:
+        # الرجوع عن الإلغاء بيخصم المخزون تاني، وبس لو المخزون كفاية
+        # (المخزون كان بينزل تحت الصفر لو حد اشترى الكتاب في الوقت ده)
+        reserved = []
         for it in items:
             try:
-                db().books.update_one({"_id": ObjectId(it["book_id"])}, {"$inc": {"stock": -int(it["qty"])}})
+                res = db().books.update_one(
+                    {"_id": ObjectId(it["book_id"]), "stock": {"$gte": int(it["qty"])}},
+                    {"$inc": {"stock": -int(it["qty"])}})
             except Exception:
-                pass
+                res = None
+            if res is None or res.matched_count == 0:
+                for r in reserved:
+                    db().books.update_one({"_id": ObjectId(r["book_id"])}, {"$inc": {"stock": int(r["qty"])}})
+                return jsonify({"status": "error",
+                                "message": "مخزون كتاب من الطلب مش كفاية للرجوع عن الإلغاء. ظبط المخزون الأول."}), 409
+            reserved.append(it)
         updates["stock_restored"] = False
 
     db().orders.update_one({"code": code}, {"$set": updates})
@@ -2399,6 +3166,54 @@ def db_unavailable(e):
     return (f"<html dir='rtl'><body style='background:#0b0f14;color:#fff;font-family:sans-serif;text-align:center;padding:60px'>"
             f"<h2>قاعدة البيانات مش متاحة</h2><p>{msg}</p></body></html>", 503)
 
+# ---- صفحات الأخطاء بالعربي (كانت صفحة بيضا بالإنجليزي) ----
+ERROR_TEXT = {
+    400: ("طلب غير صالح", "الطلب اللي اتبعت مش مظبوط. حدّث الصفحة وجرب تاني."),
+    403: ("مش مسموح", "مش مسموح بالوصول للصفحة دي."),
+    404: ("الصفحة مش موجودة", "اللينك اللي فتحته مش موجود أو اتشال. ممكن تبدأ من الرئيسية."),
+    405: ("الطلب مش مسموح", "الطريقة دي مش مسموحة على الصفحة دي."),
+    413: ("الملف أكبر من المسموح", "الملف اللي بتبعت أكبر من الحجم المسموح. صغّره وجرب تاني."),
+    429: ("محاولات كتير", "في محاولات كتيرة من نفس المكان. استنى شوية وجرب تاني."),
+    500: ("حصلت مشكلة عندنا", "حصلت مشكلة وإحنا بنجهز الصفحة. حدّث الصفحة، ولو استمرت كلمنا على واتساب."),
+}
+
+def _error_page(code):
+    title, msg = ERROR_TEXT.get(code, ERROR_TEXT[500])
+    if request.path.startswith("/api/") or request.is_json:
+        return jsonify({"status": "error", "message": msg}), code
+    try:
+        html = render_template("error.html", code=code, title=title, msg=msg,
+                               support=SUPPORT_WHATSAPP, support_display=SUPPORT_WHATSAPP_DISPLAY)
+    except Exception:
+        html = ("<!doctype html><html lang='ar' dir='rtl'><meta charset='utf-8'>"
+                f"<title>{title}</title><body style='background:#020408;color:#f8fafc;"
+                "font-family:Tahoma,sans-serif;text-align:center;padding:60px'>"
+                f"<h1>{code}</h1><p>{msg}</p></body></html>")
+    resp = app.make_response((html, code))
+    resp.headers["Cache-Control"] = "no-store, max-age=0"
+    return resp
+
+@app.errorhandler(400)
+def err_400(e): return _error_page(400)
+
+@app.errorhandler(403)
+def err_403(e): return _error_page(403)
+
+@app.errorhandler(404)
+def err_404(e): return _error_page(404)
+
+@app.errorhandler(405)
+def err_405(e): return _error_page(405)
+
+@app.errorhandler(413)
+def err_413(e): return _error_page(413)
+
+@app.errorhandler(429)
+def err_429(e): return _error_page(429)
+
+@app.errorhandler(500)
+def err_500(e): return _error_page(500)
+
 # تشغيل التطبيق
 if __name__ == "__main__":
     if not MONGO_URI:
@@ -2411,4 +3226,4 @@ if __name__ == "__main__":
     except Exception as e:
         print("❌ مش قادر أوصل لقاعدة البيانات:", type(e).__name__, e)
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 3000)),
-            debug=(os.environ.get("FLASK_DEBUG") == "1"))
+            debug=IS_DEBUG)
