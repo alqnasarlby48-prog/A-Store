@@ -1308,14 +1308,15 @@ def public_book(b):
     """بيمنع إن الغلاف (base64) يتبعت مع كل قائمة كتب — الصورة بتتحمل من /img/<id>."""
     b = fix_id(b)
     img = b.pop("image", None)
+    img_v = b.get("image_v") or 0
     if img is not None:
         b["has_image"] = True
-        b["image_url"] = f"/img/{b['id']}"
+        b["image_url"] = f"/img/{b['id']}?v={img_v}"
     else:
         # ممكن الصورة تكون مستبعدة من الاستعلام أصلاً، وفي الحالة دي بنعتمد على has_image
         b["has_image"] = bool(b.get("has_image"))
         if b["has_image"]:
-            b["image_url"] = f"/img/{b['id']}"
+            b["image_url"] = f"/img/{b['id']}?v={img_v}"
     return with_offer_fields(b)
 
 @app.route("/img/<bid>")
@@ -2643,6 +2644,7 @@ def api_save_book(bid=None):
 
     if img:
         book["image"] = img
+        book["image_v"] = int(time.time())
 
     try:
         if bid:
