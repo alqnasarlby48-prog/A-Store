@@ -2597,8 +2597,7 @@ def api_save_book(bid=None):
         return jsonify({"status": "error",
                         "message": "اكتب السعر الأصلي للكتاب (السعر قبل الخصم). الحقل ده إجباري."}), 400
     if price is None and pct is None:
-        return jsonify({"status": "error",
-                        "message": "اكتب السعر بعد الخصم أو نسبة الخصم، واحد منهم على الأقل."}), 400
+        price = old_price
 
     if price is not None:
         # السعر هو المصدر: النسبة بتتحسب منه لوحده
