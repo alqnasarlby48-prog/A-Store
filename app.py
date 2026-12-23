@@ -270,14 +270,14 @@ def num(v, default=0.0):
     except (TypeError, ValueError):
         return default
 
-def shipping_for(subtotal):
-    """سعر الشحن من إعدادات لوحة الإدارة، مع احترام حد الشحن المجاني."""
+def shipping_for(subtotal, qty=1):
+    """سعر الشحن × عدد الكتب، مع احترام حد الشحن المجاني."""
     s = settings()
     ship = num(s.get("shipping", 60), 60.0)
     free_over = num(s.get("free_shipping_over", 0), 0.0)
     if free_over > 0 and subtotal >= free_over:
         return 0.0
-    return ship
+    return round(ship * max(int(qty or 1), 1), 2)
 
 def delivery_areas():
     """مناطق التوصيل من الإعدادات (مفصولة بفاصلة أو سطر جديد). الافتراضي: طامية."""
@@ -1369,7 +1369,8 @@ def cart_contents():
         items.append(b)
         subtotal += num(b.get("price", 0)) * int(qty)
     subtotal = round(subtotal, 2)
-    ship = shipping_for(subtotal) if items else 0.0
+    qty_total = sum(int(i["qty"]) for i in items)
+    ship = shipping_for(subtotal, qty_total) if items else 0.0
     return items, subtotal, ship
 
 @app.route("/api/cart", methods=["GET", "POST"])
